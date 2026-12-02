@@ -115,6 +115,7 @@ function DaoDucPage() {
   const yearId = searchParams.get("year");
   const [files, setFiles] = useState<any[]>([]);
   const [uploading, setUploading] = useState(false);
+  const [submissionOpen, setSubmissionOpen] = useState(false);
   const [userId, setUserId] = useState("");
   const [dragging, setDragging] = useState(false);
   const [showCriteria,setShowCriteria]=useState(false);
@@ -146,7 +147,7 @@ function sortFilesByName(fileList: any[]) {
 async function loadAcademicYear() {
   const { data, error } = await supabase
     .from("academic_years")
-    .select("id, name")
+    .select("id, name, submission_open")
     .eq("id", Number(yearId))
     .single();
 
@@ -154,6 +155,8 @@ async function loadAcademicYear() {
     console.error("Lỗi lấy năm học:", error);
     return null;
   }
+
+  setSubmissionOpen(data.submission_open === true);
 
   return data;
 }
@@ -292,6 +295,9 @@ const saveEvidenceChanges = async (
   content: string,
   selectedItemIds?: number[]
 ) => {
+   if (!submissionOpen) {
+    throw new Error("Đợt xét đã đóng. Hồ sơ hiện chỉ được xem.");
+  }
   const trimmedName = inputName.trim();
 
   if (!trimmedName) {
@@ -348,11 +354,15 @@ const saveEvidenceChanges = async (
 
       const initResult = await initResponse.json();
 
-      if (!initResponse.ok || !initResult.uploadUrl) {
-        throw new Error(
-          initResult.error || "Không thể khởi tạo tải file."
-        );
-      }
+     if (
+          !initResponse.ok ||
+          !initResult.uploadUrl ||
+          !initResult.uploadToken
+        ) {
+          throw new Error(
+            initResult.error || "Không thể khởi tạo tải file."
+          );
+        }
 
       // 2. Upload file theo chunk 16 MiB
       const CHUNK_SIZE = 16 * 1024 * 1024;
@@ -371,6 +381,7 @@ const saveEvidenceChanges = async (
             "Content-Length": String(chunk.size),
             "Content-Range": `bytes ${start}-${end - 1}/${pendingFile.size}`,
             "X-Upload-Url": initResult.uploadUrl,
+            "X-Upload-Token": initResult.uploadToken,
           },
           body: chunk,
         });
@@ -617,6 +628,10 @@ const moveEvidence = async (
   fileId: string,
   direction: "up" | "down"
 ) => {
+    if (!submissionOpen) {
+    alert("Đợt xét đã đóng. Bạn chỉ có thể xem hồ sơ.");
+    return;
+  }
   const currentFiles = [...files].sort(
     (a, b) =>
       (a.sort_order ?? 999999) -
@@ -700,6 +715,10 @@ try {
 };
 
 async function uploadFile(file: File) {
+    if (!submissionOpen) {
+    alert("Đợt xét đã đóng. Bạn chỉ có thể xem hồ sơ.");
+    return;
+  }
   const MAX_FILE_SIZE = 25 * 1024 * 1024;
 
   if (file.size <= 0) {
@@ -746,6 +765,10 @@ async function handleUpload(
 }
 
 async function deleteFile(storageName: string) {
+    if (!submissionOpen) {
+    alert("Đợt xét đã đóng. Bạn chỉ có thể xem hồ sơ.");
+    return;
+  }
   if (deletingRef.current.has(storageName)) return;
 
   const currentFiles = [...filesRef.current];
@@ -920,6 +943,7 @@ async function deleteFile(storageName: string) {
               boxShadow: "0 2px 10px rgba(0,0,0,0.08)",
             }}
           >
+  {submissionOpen && (
           <div
   onDragOver={(e) => {
     e.preventDefault();
@@ -1009,6 +1033,7 @@ async function deleteFile(storageName: string) {
     />
   </label>
 </div>
+)}
           </div>
 
           <h3>Danh sách minh chứng</h3>
@@ -1041,8 +1066,9 @@ async function deleteFile(storageName: string) {
           ).data.publicUrl;
 
   return (
-    <FileItem
+<FileItem
   key={file.id}
+  canEdit={submissionOpen}
   file={{
     ...file,
     name: file.display_name || file.storage_name,

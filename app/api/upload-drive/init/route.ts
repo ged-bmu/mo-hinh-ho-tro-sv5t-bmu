@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { google } from "googleapis";
 import { requireUser } from "@/lib/auth-admin";
 import { supabaseAdmin } from "@/lib/supabase-admin";
+import { createHmac } from "crypto";
 
 export const runtime = "nodejs";
 
@@ -54,6 +55,47 @@ export async function POST(request: Request) {
       criteria,
       academic_year_id,
     } = body;
+        // ==============================
+    // KIỂM TRA TRẠNG THÁI ĐỢT XÉT
+    // ==============================
+    const yearId = Number(academic_year_id);
+
+    if (!Number.isInteger(yearId) || yearId <= 0) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Năm học không hợp lệ.",
+        },
+        { status: 400 }
+      );
+    }
+
+    const { data: academicYear, error: yearError } =
+      await supabaseAdmin
+        .from("academic_years")
+        .select("id, submission_open")
+        .eq("id", yearId)
+        .maybeSingle();
+
+    if (yearError || !academicYear) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Không tìm thấy năm học.",
+        },
+        { status: 404 }
+      );
+    }
+
+    if (academicYear.submission_open !== true) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Đợt xét đã đóng. Hồ sơ hiện chỉ được xem.",
+        },
+        { status: 403 }
+      );
+    }
 
     // ==============================
     // 3. KIỂM TRA FILE
@@ -286,23 +328,55 @@ console.log("GOOGLE OAUTH CHECK:", {
 
     const uploadUrl = response.headers.get("location");
 
-    if (!uploadUrl) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: "Google Drive không trả về upload URL",
-        },
-        { status: 500 }
-      );
-    }
+if (!uploadUrl || !uploadUrl.startsWith("https://www.googleapis.com/upload/drive/")) {
+  return NextResponse.json(
+    {
+      success: false,
+      error: "Google Drive trả về upload URL không hợp lệ.",
+    },
+    { status: 500 }
+  );
+}
+// ==============================
+// TẠO MÃ XÁC THỰC PHIÊN UPLOAD
+// ==============================
+const tokenPayload = {
+  userId: user.id,
+  yearId,
+  uploadUrl,
+  exp: Math.floor(Date.now() / 1000) + 30 * 60,
+};
+
+const payloadPart = Buffer.from(
+  JSON.stringify(tokenPayload)
+).toString("base64url");
+
+const secret = process.env.SUPABASE_SECRET_KEY;
+
+if (!secret) {
+  return NextResponse.json(
+    {
+      success: false,
+      error: "Thiếu cấu hình bảo mật phiên upload.",
+    },
+    { status: 500 }
+  );
+}
+
+const signaturePart = createHmac("sha256", secret)
+  .update(payloadPart)
+  .digest("base64url");
+
+const uploadToken = `${payloadPart}.${signaturePart}`;
 
     // ==============================
     // 12. TRẢ URL CHO FRONTEND
     // ==============================
     return NextResponse.json({
-      success: true,
-      uploadUrl,
-      fileName: driveFileName,
+    success: true,
+    uploadUrl,
+    uploadToken,
+    fileName: driveFileName,
     });
   } catch (error: any) {
     console.error(

@@ -1,3 +1,4 @@
+
 import { supabase } from "./supabase";
 
 export async function checkSubmissionAccess(yearId?: number) {
@@ -21,55 +22,24 @@ export async function checkSubmissionAccess(yearId?: number) {
     };
   }
 
-  // Lấy trạng thái hồ sơ theo năm học
-  const { data: yearProfile, error: yearProfileError } = await supabase
-    .from("student_year_profiles")
-    .select("is_submitted")
-    .eq("user_id", user.id)
-    .eq("academic_year_id", yearId)
+  // Kiểm tra năm học có tồn tại không
+  const { data: academicYear, error } = await supabase
+    .from("academic_years")
+    .select("id")
+    .eq("id", yearId)
     .maybeSingle();
 
-  if (yearProfileError) {
-    console.error(
-      "Lỗi lấy trạng thái hồ sơ theo năm:",
-      yearProfileError
-    );
+  if (error || !academicYear) {
+    console.error("Lỗi kiểm tra năm học:", error);
 
     return {
       allowed: false,
-      message: "Không thể kiểm tra trạng thái hồ sơ.",
+      message: "Không tìm thấy năm học này.",
     };
   }
 
-  // Lấy trạng thái nhận hồ sơ theo năm
-  const { data: setting, error: settingError } = await supabase
-    .from("academic_years")
-    .select("submission_open")
-    .eq("id", yearId)
-    .single();
-
-  if (settingError) {
-    console.error(
-      "Lỗi lấy trạng thái nhận hồ sơ:",
-      settingError
-    );
-
-    return {
-      allowed: false,
-      message: "Không thể kiểm tra trạng thái nhận hồ sơ.",
-    };
-  }
-
-  // Đã nộp hoặc đã đóng nhận hồ sơ
-  if (yearProfile?.is_submitted || !setting?.submission_open) {
-    return {
-      allowed: false,
-      message: yearProfile?.is_submitted
-        ? "Bạn đã nộp hồ sơ. Không thể chỉnh sửa tiêu chí."
-        : "Hệ thống đã đóng nhận hồ sơ. Không thể chỉnh sửa tiêu chí.",
-    };
-  }
-
+  // Cho phép xem hồ sơ bất kể đã nộp hay đợt xét đã đóng.
+  // Quyền chỉnh sửa sẽ được kiểm soát riêng theo submission_open.
   return {
     allowed: true,
     message: "",

@@ -343,65 +343,128 @@ async function updateTrangThai(studentId: string, value: string) {
   }
 }
 
+
 async function handleQuickApprove(student: any) {
   if (!currentYear?.id) return;
+
+  const {
+    data: { user },
+    error: userError,
+  } = await supabase.auth.getUser();
+
+  if (userError || !user) {
+    alert("Không xác định được tài khoản Chủ tịch HSV.");
+    return;
+  }
 
   const newApprovalState = !isApprovalToggled(student);
 
   setSavingStatus(true);
 
-  const { data, error } = await supabase
-    .from("student_year_profiles")
-    .update({ da_duyet: newApprovalState })
-    .eq("user_id", student.id)
-    .eq("academic_year_id", currentYear.id)
-    .select("user_id, da_duyet")
-    .single();
+  try {
+    // 1. CẬP NHẬT TRẠNG THÁI DUYỆT
+    const { data, error } = await supabase
+      .from("student_year_profiles")
+      .update({ da_duyet: newApprovalState })
+      .eq("user_id", student.id)
+      .eq("academic_year_id", currentYear.id)
+      .select("user_id, da_duyet")
+      .single();
 
-  setSavingStatus(false);
+    if (error) throw error;
 
-  if (error) {
-    alert("Cập nhật trạng thái duyệt thất bại: " + error.message);
-    return;
-  }
+    // 2. NẾU ĐƯỢC DUYỆT VÀ HỒ SƠ ĐẠT
+    if (newApprovalState && student.trang_thai === "da_dat") {
+      const { error: vinhDanhError } = await supabase
+        .from("sv5t_vinh_danh")
+        .upsert(
+          {
+            academic_year_id: currentYear.id,
+            user_id: student.id,
+            danh_hieu: "Sinh viên 5 tốt",
+            approved_by: user.id,
+            approved_at: new Date().toISOString(),
+            is_public: true,
+          },
+          {
+            onConflict: "academic_year_id,user_id",
+            ignoreDuplicates: true,
+          }
+        );
 
-  setStudents((prev) =>
-    prev.map((item) =>
-      item.id === student.id
-        ? { ...item, da_duyet: data.da_duyet }
-        : item
-    )
-  );
-
-  setSelectedStudent((prev: any) =>
-    prev?.id === student.id
-      ? { ...prev, da_duyet: data.da_duyet }
-      : prev
-  );
-
-  // GỬI THÔNG BÁO KHI SINH VIÊN ĐẠT VÀ ĐƯỢC DUYỆT
-  if (student.trang_thai === "da_dat" && newApprovalState) {
-    try {
-      await authFetch("/api/send-notification", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          userId: student.id,
-          type: "result",
-          title: "🎉 Chúc mừng!",
-          message: `Bạn đã đạt danh hiệu Sinh viên 5 Tốt Cấp Trường năm học ${currentYear.name}.`,
-          url: "/",
-        }),
-      });
-    } catch (error) {
-      console.error("Lỗi gửi thông báo:", error);
+      if (vinhDanhError) throw vinhDanhError;
     }
+
+    // 3. NẾU BỎ DUYỆT => XÓA VINH DANH NĂM HỌC ĐÓ
+    if (!newApprovalState) {
+      const { error: deleteError } = await supabase
+        .from("sv5t_vinh_danh")
+        .delete()
+        .eq("user_id", student.id)
+        .eq("academic_year_id", currentYear.id);
+
+      if (deleteError) throw deleteError;
+    }
+
+    // 4. CẬP NHẬT GIAO DIỆN
+    setStudents((prev) =>
+      prev.map((item) =>
+        item.id === student.id
+          ? { ...item, da_duyet: data.da_duyet }
+          : item
+      )
+    );
+
+    setSelectedStudent((prev: any) =>
+      prev?.id === student.id
+        ? { ...prev, da_duyet: data.da_duyet }
+        : prev
+    );
+
+    // 5. GỬI THÔNG BÁO
+    if (student.trang_thai === "da_dat" && newApprovalState) {
+      try {
+        await authFetch("/api/send-notification", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            userId: student.id,
+            type: "result",
+            title: "🎉 Chúc mừng!",
+            message: `Bạn đã đạt danh hiệu Sinh viên 5 Tốt Cấp Trường năm học ${currentYear.name}.`,
+            url: "/",
+          }),
+        });
+      } catch (error) {
+        console.error("Lỗi gửi thông báo:", error);
+      }
+    }
+  } catch (error: any) {
+    console.error("Lỗi duyệt và ghi nhận vinh danh:", error);
+    alert(
+      "Cập nhật thất bại: " +
+      (error?.message || "Không xác định")
+    );
+  } finally {
+    setSavingStatus(false);
   }
 }
+
+
 async function handleApproveAll() {
   if (!currentYear?.id || students.length === 0) return;
+
+  const {
+    data: { user },
+    error: userError,
+  } = await supabase.auth.getUser();
+
+  if (userError || !user) {
+    alert("Không xác định được tài khoản Chủ tịch HSV.");
+    return;
+  }
 
   const allApproved = students.every(
     (student) => student.da_duyet === true
@@ -411,74 +474,119 @@ async function handleApproveAll() {
 
   setSavingStatus(true);
 
-  const studentIds = students.map((student) => student.id);
+  try {
+    const studentIds = students.map((student) => student.id);
 
-  const { data, error } = await supabase
-    .from("student_year_profiles")
-    .update({ da_duyet: newApprovalState })
-    .eq("academic_year_id", currentYear.id)
-    .in("user_id", studentIds)
-    .select("user_id, da_duyet");
+    // 1. CẬP NHẬT DUYỆT TẤT CẢ
+    const { data, error } = await supabase
+      .from("student_year_profiles")
+      .update({ da_duyet: newApprovalState })
+      .eq("academic_year_id", currentYear.id)
+      .in("user_id", studentIds)
+      .select("user_id, da_duyet");
 
-  setSavingStatus(false);
+    if (error) throw error;
 
-  if (error) {
-    console.error("LỖI DUYỆT TẤT CẢ:", error);
-    alert("Cập nhật trạng thái duyệt thất bại: " + error.message);
-    return;
-  }
+    // 2. LẤY DANH SÁCH SINH VIÊN ĐẠT ĐƯỢC DUYỆT
+    if (newApprovalState) {
+      const studentsToHonor = students.filter(
+        (student) =>
+          student.trang_thai === "da_dat" &&
+          student.da_duyet !== true
+      );
 
-  const updatedMap: Record<string, boolean> = {};
+      if (studentsToHonor.length > 0) {
+        const records = studentsToHonor.map((student) => ({
+          academic_year_id: currentYear.id,
+          user_id: student.id,
+          danh_hieu: "Sinh viên 5 tốt",
+          approved_by: user.id,
+          approved_at: new Date().toISOString(),
+          is_public: true,
+        }));
 
-  (data || []).forEach((item) => {
-    updatedMap[item.user_id] = item.da_duyet;
-  });
-
-  setStudents((prev) =>
-    prev.map((student) =>
-      updatedMap[student.id] !== undefined
-        ? { ...student, da_duyet: updatedMap[student.id] }
-        : student
-    )
-  );
-
-  setSelectedStudent((prev: any) =>
-    prev && updatedMap[prev.id] !== undefined
-      ? { ...prev, da_duyet: updatedMap[prev.id] }
-      : prev
-  );
-
-  // CHỈ GỬI THÔNG BÁO CHO SINH VIÊN ĐẠT, CHƯA ĐƯỢC DUYỆT
-  if (newApprovalState) {
-    const studentsToNotify = students.filter(
-      (student) =>
-        student.trang_thai === "da_dat" &&
-        student.da_duyet !== true
-    );
-
-    await Promise.all(
-      studentsToNotify.map(async (student) => {
-        try {
-          await authFetch("/api/send-notification", {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify({
-              userId: student.id,
-              type: "result",
-              title: "🎉 Chúc mừng!",
-              message: `Bạn đã đạt danh hiệu Sinh viên 5 Tốt Cấp Trường năm học ${currentYear.name}.`,
-              url: "/",
-            }),
+        const { error: vinhDanhError } = await supabase
+          .from("sv5t_vinh_danh")
+          .upsert(records, {
+            onConflict: "academic_year_id,user_id",
+            ignoreDuplicates: true,
           });
-        } catch (error) {
-          console.error("Lỗi gửi thông báo:", error);
-        }
-      })
+
+        if (vinhDanhError) throw vinhDanhError;
+      }
+    } else {
+      // 3. BỎ DUYỆT => XÓA VINH DANH CỦA CÁC SINH VIÊN
+      const { error: deleteError } = await supabase
+        .from("sv5t_vinh_danh")
+        .delete()
+        .eq("academic_year_id", currentYear.id)
+        .in("user_id", studentIds);
+
+      if (deleteError) throw deleteError;
+    }
+
+    // 4. CẬP NHẬT GIAO DIỆN
+    const updatedMap: Record<string, boolean> = {};
+
+    (data || []).forEach((item) => {
+      updatedMap[item.user_id] = item.da_duyet;
+    });
+
+    setStudents((prev) =>
+      prev.map((student) =>
+        updatedMap[student.id] !== undefined
+          ? { ...student, da_duyet: updatedMap[student.id] }
+          : student
+      )
     );
+
+    setSelectedStudent((prev: any) =>
+      prev && updatedMap[prev.id] !== undefined
+        ? { ...prev, da_duyet: updatedMap[prev.id] }
+        : prev
+    );
+
+    // 5. GỬI THÔNG BÁO
+    if (newApprovalState) {
+      const studentsToNotify = students.filter(
+        (student) =>
+          student.trang_thai === "da_dat" &&
+          student.da_duyet !== true
+      );
+
+      await Promise.all(
+        studentsToNotify.map(async (student) => {
+          try {
+            await authFetch("/api/send-notification", {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+              },
+              body: JSON.stringify({
+                userId: student.id,
+                type: "result",
+                title: "🎉 Chúc mừng!",
+                message: `Bạn đã đạt danh hiệu Sinh viên 5 Tốt Cấp Trường năm học ${currentYear.name}.`,
+                url: "/",
+              }),
+            });
+          } catch (error) {
+            console.error("Lỗi gửi thông báo:", error);
+          }
+        })
+      );
+    }
+  } catch (error: any) {
+    console.error("Lỗi duyệt tất cả và vinh danh:", error);
+    alert(
+      "Cập nhật thất bại: " +
+      (error?.message || "Không xác định")
+    );
+  } finally {
+    setSavingStatus(false);
   }
 }
+
 async function updateGhiChu(studentId: string, value: string) {
   if (!currentYear?.id) return;
 

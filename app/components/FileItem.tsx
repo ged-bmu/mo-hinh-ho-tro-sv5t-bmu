@@ -14,6 +14,7 @@ export default function FileItem({
   onMoveUp,
   onMoveDown,
   isFirst,
+  canEdit = true,
 }: {
   file: any;
   url: string;
@@ -23,6 +24,7 @@ export default function FileItem({
   onMoveUp: () => void;
   onMoveDown: () => void;
   isFirst?: boolean;
+  canEdit?: boolean;
 }) {
   const [previewOpen, setPreviewOpen] = useState(false);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -198,124 +200,130 @@ useEffect(() => {
             />
           </button>
 
-          {/* ĐỔI TÊN */}
-          <button
-            onClick={() => onRename(file)}
-            title="Đổi tên và báo cáo minh chứng"
-            style={{
-              width: "42px",
-              height: "42px",
-              padding: 0,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              background: "#22c55e",
-              border: "none",
-              borderRadius: "9px",
-              cursor: "pointer",
-              flexShrink: 0,
-            }}
-          >
-            <Image
-              src="/iconchinhsua.png"
-              width={20}
-              height={20}
-              alt="Đổi tên"
-            />
-          </button>
 
-          {/* DI CHUYỂN LÊN */}
-          <button
-            onClick={onMoveUp}
-            disabled={orderNumber === 1}
-            title="Di chuyển lên"
-            style={{
-              width: "42px",
-              height: "42px",
-              padding: 0,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              background: "#e2e8f0",
-              color: "#1e293b",
-              border: "none",
-              borderRadius: "9px",
-              cursor: orderNumber === 1 ? "not-allowed" : "pointer",
-              opacity: orderNumber === 1 ? 0.4 : 1,
-              flexShrink: 0,
-              fontSize: "20px",
-            }}
-          >
-            ↑
-          </button>
+          {canEdit && (
+            <>
+              {/* ĐỔI TÊN */}
+              <button
+                onClick={() => onRename(file)}
+                title="Đổi tên và báo cáo minh chứng"
+                style={{
+                  width: "42px",
+                  height: "42px",
+                  padding: 0,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  background: "#22c55e",
+                  border: "none",
+                  borderRadius: "9px",
+                  cursor: "pointer",
+                  flexShrink: 0,
+                }}
+              >
+                <Image
+                  src="/iconchinhsua.png"
+                  width={20}
+                  height={20}
+                  alt="Đổi tên"
+                />
+              </button>
 
-          {/* DI CHUYỂN XUỐNG */}
-          <button
-            onClick={onMoveDown}
-            title="Di chuyển xuống"
-            style={{
-              width: "42px",
-              height: "42px",
-              padding: 0,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              background: "#e2e8f0",
-              color: "#1e293b",
-              border: "none",
-              borderRadius: "9px",
-              cursor: "pointer",
-              flexShrink: 0,
-              fontSize: "20px",
-            }}
-          >
-            ↓
-          </button>
+              {/* DI CHUYỂN LÊN */}
+              <button
+                onClick={onMoveUp}
+                disabled={orderNumber === 1}
+                title="Di chuyển lên"
+                style={{
+                  width: "42px",
+                  height: "42px",
+                  padding: 0,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  background: "#e2e8f0",
+                  color: "#1e293b",
+                  border: "none",
+                  borderRadius: "9px",
+                  cursor: orderNumber === 1 ? "not-allowed" : "pointer",
+                  opacity: orderNumber === 1 ? 0.4 : 1,
+                  flexShrink: 0,
+                  fontSize: "20px",
+                }}
+              >
+                ↑
+              </button>
 
-          {/* XÓA */}
-          <button
-            disabled={deleting}
-            title="Xóa minh chứng"
-            onClick={async () => {
-              const ok = window.confirm(
-                "Bạn có chắc muốn xóa file này không?"
-              );
-              if (!ok) return;
+              {/* DI CHUYỂN XUỐNG */}
+              <button
+                onClick={onMoveDown}
+                title="Di chuyển xuống"
+                style={{
+                  width: "42px",
+                  height: "42px",
+                  padding: 0,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  background: "#e2e8f0",
+                  color: "#1e293b",
+                  border: "none",
+                  borderRadius: "9px",
+                  cursor: "pointer",
+                  flexShrink: 0,
+                  fontSize: "20px",
+                }}
+              >
+                ↓
+              </button>
 
-              setDeleting(true);
+              {/* XÓA */}
+              <button
+                disabled={deleting}
+                title="Xóa minh chứng"
+                onClick={async () => {
+                  const ok = window.confirm(
+                    "Bạn có chắc muốn xóa file này không?"
+                  );
+                  if (!ok) return;
 
-              try {
-                await onDelete();
-              } finally {
-                setDeleting(false);
-              }
-            }}
-            style={{
-              width: "42px",
-              height: "42px",
-              padding: 0,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              background: "#ef4444",
-              border: "none",
-              borderRadius: "9px",
-              cursor: deleting ? "not-allowed" : "pointer",
-              opacity: deleting ? 0.7 : 1,
-              flexShrink: 0,
-            }}
-          >
-            {deleting ? (
-              <Spinner size={20} />
-            ) : (
-              <Image
-                src="/iconthungrac.png"
-                width={20}
-                height={20}
-                alt="Xóa"
-              />
-            )}
-          </button>
+                  setDeleting(true);
+
+                  try {
+                    await onDelete();
+                  } finally {
+                    setDeleting(false);
+                  }
+                }}
+                style={{
+                  width: "42px",
+                  height: "42px",
+                  padding: 0,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  background: "#ef4444",
+                  border: "none",
+                  borderRadius: "9px",
+                  cursor: deleting ? "not-allowed" : "pointer",
+                  opacity: deleting ? 0.7 : 1,
+                  flexShrink: 0,
+                }}
+              >
+                {deleting ? (
+                  <Spinner size={20} />
+                ) : (
+                  <Image
+                    src="/iconthungrac.png"
+                    width={20}
+                    height={20}
+                    alt="Xóa"
+                  />
+                )}
+              </button>
+            </>
+          )}
+
         </div>
       </div>
 

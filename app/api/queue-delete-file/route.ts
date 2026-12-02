@@ -1,3 +1,4 @@
+
 import { NextResponse } from "next/server";
 import { requireAdminOrSelf } from "@/lib/auth-admin";
 import { supabaseAdmin } from "@/lib/supabase-admin";
@@ -35,23 +36,37 @@ export async function POST(request: Request) {
     const body = await request.json();
     const { storageName, folder, academicYearId } = body;
 
-    if (!storageName || !folder || academicYearId == null) {
+    if (
+      !storageName ||
+      !folder ||
+      academicYearId == null
+    ) {
       return NextResponse.json(
         { error: "Thiếu thông tin file cần xóa" },
         { status: 400 }
       );
     }
 
+    const yearId = Number(academicYearId);
+
+    if (!Number.isInteger(yearId) || yearId <= 0) {
+      return NextResponse.json(
+        { error: "Năm học không hợp lệ" },
+        { status: 400 }
+      );
+    }
+
     // 1. Lấy đầy đủ thông tin file
-    const { data: file, error: fileError } = await supabaseAdmin
-      .from("uploaded_files")
-      .select(
-        "id, user_id, storage_name, display_name, report_content, sort_order, storage_type, drive_file_id, folder, academic_year_id"
-      )
-      .eq("storage_name", storageName)
-      .eq("folder", folder)
-      .eq("academic_year_id", academicYearId)
-      .single();
+    const { data: file, error: fileError } =
+      await supabaseAdmin
+        .from("uploaded_files")
+        .select(
+          "id, user_id, storage_name, display_name, report_content, sort_order, storage_type, drive_file_id, folder, academic_year_id"
+        )
+        .eq("storage_name", storageName)
+        .eq("folder", folder)
+        .eq("academic_year_id", yearId)
+        .maybeSingle();
 
     if (fileError || !file) {
       return NextResponse.json(
@@ -60,7 +75,7 @@ export async function POST(request: Request) {
       );
     }
 
-    // 2. Kiểm tra quyền
+    // 2. Kiểm tra quyền admin hoặc chủ sở hữu
     const { error: authError } = await requireAdminOrSelf(
       request,
       file.user_id
@@ -68,19 +83,47 @@ export async function POST(request: Request) {
 
     if (authError) return authError;
 
-    // 3. Kiểm tra yêu cầu xóa đang tồn tại
-    const { data: existingJob } = await supabaseAdmin
-      .from("file_delete_queue")
-      .select("id, status")
-      .eq("user_id", file.user_id)
-      .eq("storage_name", file.storage_name)
-      .eq("folder", file.folder)
-      .eq("academic_year_id", file.academic_year_id)
-      .in("status", ["pending", "processing"])
-      .maybeSingle();
+    // 3. Kiểm tra năm học còn mở hay không
+    const { data: academicYear, error: yearError } =
+      await supabaseAdmin
+        .from("academic_years")
+        .select("id, submission_open")
+        .eq("id", yearId)
+        .maybeSingle();
+
+    if (yearError || !academicYear) {
+      return NextResponse.json(
+        { error: "Không tìm thấy năm học" },
+        { status: 404 }
+      );
+    }
+
+    if (academicYear.submission_open !== true) {
+      return NextResponse.json(
+        {
+          error: "Đợt xét đã đóng. Không thể xóa minh chứng.",
+        },
+        { status: 403 }
+      );
+    }
+
+    // 4. Kiểm tra yêu cầu xóa đang tồn tại
+    const { data: existingJob, error: existingJobError } =
+      await supabaseAdmin
+        .from("file_delete_queue")
+        .select("id, status")
+        .eq("user_id", file.user_id)
+        .eq("storage_name", file.storage_name)
+        .eq("folder", file.folder)
+        .eq("academic_year_id", file.academic_year_id)
+        .in("status", ["pending", "processing"])
+        .maybeSingle();
+
+    if (existingJobError) {
+      throw existingJobError;
+    }
 
     if (existingJob) {
-      // Job pending: kích hoạt lại workflow để tránh bị chờ
       if (existingJob.status === "pending") {
         try {
           await triggerGitHubWorkflow();
@@ -98,23 +141,24 @@ export async function POST(request: Request) {
       });
     }
 
-    // 4. Đưa vào hàng đợi, lưu metadata để worker sử dụng
-    const { data: job, error: queueError } = await supabaseAdmin
-      .from("file_delete_queue")
-      .insert({
-        user_id: file.user_id,
-        storage_name: file.storage_name,
-        drive_file_id: file.drive_file_id,
-        folder: file.folder,
-        academic_year_id: file.academic_year_id,
-        display_name: file.display_name,
-        report_content: file.report_content,
-        sort_order: file.sort_order,
-        storage_type: file.storage_type,
-        status: "pending",
-      })
-      .select("id, status")
-      .single();
+    // 5. Đưa vào hàng đợi
+    const { data: job, error: queueError } =
+      await supabaseAdmin
+        .from("file_delete_queue")
+        .insert({
+          user_id: file.user_id,
+          storage_name: file.storage_name,
+          drive_file_id: file.drive_file_id,
+          folder: file.folder,
+          academic_year_id: file.academic_year_id,
+          display_name: file.display_name,
+          report_content: file.report_content,
+          sort_order: file.sort_order,
+          storage_type: file.storage_type,
+          status: "pending",
+        })
+        .select("id, status")
+        .single();
 
     if (queueError) {
       if (queueError.code === "23505") {
@@ -128,18 +172,19 @@ export async function POST(request: Request) {
       throw queueError;
     }
 
-    // 5. Kích hoạt GitHub Actions ngay lập tức
+    // 6. Kích hoạt GitHub Actions
     let workflowTriggered = false;
-let workflowError = "";
+    let workflowError = "";
 
-try {
-  await triggerGitHubWorkflow();
-  workflowTriggered = true;
-} catch (error) {
-  workflowError =
-    error instanceof Error ? error.message : String(error);
-  console.error("GitHub trigger error:", workflowError);
-}
+    try {
+      await triggerGitHubWorkflow();
+      workflowTriggered = true;
+    } catch (error) {
+      workflowError =
+        error instanceof Error ? error.message : String(error);
+
+      console.error("GitHub trigger error:", workflowError);
+    }
 
     return NextResponse.json({
       success: true,

@@ -772,7 +772,18 @@ const expectedGpa4 =
             {subjects.map((s, index) => (
               <tr key={s.id}>
                 <td style={tdStyle}>{index + 1}</td>
-                <td style={tdStyle}>{s.name}</td>
+                <td
+                  style={{
+                    ...tdStyle,
+                    textAlign: "left",
+                    minWidth: 220,
+                    maxWidth: 280,
+                    whiteSpace: "normal",
+                    overflowWrap: "break-word",
+                  }}
+                >
+                  {s.name}
+                </td>
 
                 <td style={tdStyle}>{s.credits}</td>
                 <td style={tdStyle}>
@@ -1419,7 +1430,7 @@ function ScoreModal({
 
     LS: [
       { name: "Chuyên cần", weight: 10 },
-      { name: "Quá trình", weight: 20 },
+      { name: "Quá trình", weight: 30 },
     ],
   };
 

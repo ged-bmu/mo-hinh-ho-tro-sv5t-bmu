@@ -10,6 +10,29 @@ import { Eye, EyeOff } from "lucide-react";
 export default function IntroducePage() {
  const [tab, setTab] = useState("home");
  const [isMobile, setIsMobile] = useState(false);
+ const [vinhDanhData, setVinhDanhData] = useState<any[]>([]);
+const [vinhDanhLoading, setVinhDanhLoading] = useState(true);
+const [vinhDanhYear, setVinhDanhYear] = useState<number | null>(null);
+
+useEffect(() => {
+  const fetchVinhDanh = async () => {
+    const { data, error } = await supabase
+      .from("v_sv5t_danh_sach_dat")
+      .select("*")
+      .order("ho_ten", { ascending: true });
+
+    if (error) {
+      console.error("Lỗi tải danh sách vinh danh:", error);
+      setVinhDanhData([]);
+    } else {
+      setVinhDanhData(data || []);
+    }
+
+    setVinhDanhLoading(false);
+  };
+
+  fetchVinhDanh();
+}, []);
 
 useEffect(() => {
   const checkMobile = () => {
@@ -22,12 +45,16 @@ useEffect(() => {
 
   return () => window.removeEventListener("resize", checkMobile);
 }, []);
-useEffect(() => {
-  window.scrollTo({
-    top: 0,
-    behavior: "smooth",
-  });
-}, [tab]);
+const scrollToSection = (id: string) => {
+  const element = document.getElementById(id);
+
+  if (element) {
+    element.scrollIntoView({
+      behavior: "smooth",
+      block: "start",
+    });
+  }
+};
  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
  const [criteria, setCriteria] = useState<any[]>([]);
  const [header, setHeader] = useState<any>(null);
@@ -237,113 +264,118 @@ async function handleLogin() {
     />
   </div>
 
-  {/* MENU DESKTOP */}
-  {!isMobile && (
-    <div
-      className="intro-header-buttons"
-      style={{
-        display: "flex",
-        alignItems: "center",
-        gap: 5,
-        padding: 5,
-        background: "#f1f5f9",
-        border: "1px solid #e8edf4",
-        borderRadius: 14,
-      }}
-    >
-      {[
-        { id: "home", label: "Trang chủ"},
-        { id: "about", label: "Giới thiệu"},
-        { id: "criteria", label: "Tiêu chuẩn"},
-      ].map((item) => (
-        <button
-          key={item.id}
-          onClick={() => setTab(item.id)}
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            gap: 7,
-            position: "relative",
-            padding: "10px 17px",
-            fontSize: "clamp(12px, 1vw, 14px)",
-            borderRadius: 10,
-            cursor: "pointer",
-            fontWeight: tab === item.id ? 700 : 600,
-            border: "1px solid",
-            borderColor:
-              tab === item.id ? "#dbeafe" : "transparent",
-            transition: "all 0.2s ease",
-            background:
-              tab === item.id
-                ? "#ffffff"
-                : "transparent",
-            color:
-              tab === item.id
-                ? "#1d4ed8"
-                : "#475569",
-            boxShadow:
-              tab === item.id
-                ? "0 2px 6px rgba(37,99,235,0.08)"
-                : "none",
-          }}
-          onMouseEnter={(e) => {
-            if (tab !== item.id) {
-              e.currentTarget.style.background = "#e2e8f0";
-              e.currentTarget.style.color = "#1e293b";
-            }
-          }}
-          onMouseLeave={(e) => {
-            if (tab !== item.id) {
-              e.currentTarget.style.background = "transparent";
-              e.currentTarget.style.color = "#475569";
-            }
-          }}
-        >
-          {item.label}
-        </button>
-      ))}
-
-      {/* ĐĂNG NHẬP */}
+{/* MENU DESKTOP */}
+{!isMobile && (
+  <div
+    className="intro-header-buttons"
+    style={{
+      display: "flex",
+      alignItems: "center",
+      gap: 4,
+      padding: 5,
+      background: "#f1f5f9",
+      border: "1px solid #e8edf4",
+      borderRadius: 14,
+      flexShrink: 0,
+      whiteSpace: "nowrap",
+    }}
+  >
+    {[
+      { id: "home", label: "Trang chủ" },
+      { id: "about", label: "Giới thiệu" },
+      { id: "criteria", label: "Tiêu chuẩn" },
+      { id: "vinhdanh", label: "Vinh danh" },
+    ].map((item) => (
       <button
-        type="button"
-        className="cta-btn"
-        onClick={() => setTab("login")}
+        key={item.id}
+        onClick={() => {
+  setTab(item.id);
+  scrollToSection(item.id);
+}}
         style={{
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          gap: 7,
-          marginLeft: 5,
-          padding: "10px 19px",
+          position: "relative",
+          padding: "10px clamp(10px, 1vw, 17px)",
           fontSize: "clamp(12px, 1vw, 14px)",
-          borderRadius: 11,
-          fontWeight: 700,
-          border: "none",
-          transition: "all 0.2s ease",
+          borderRadius: 10,
           cursor: "pointer",
+          fontWeight: tab === item.id ? 700 : 600,
+          border: "1px solid",
+          borderColor:
+            tab === item.id ? "#dbeafe" : "transparent",
+          transition: "all 0.2s ease",
           background:
-            tab === "login"
-              ? "#1d4ed8"
-              : "linear-gradient(135deg,#2563eb,#0ea5e9)",
-          color: "#ffffff",
-          boxShadow: "0 3px 10px rgba(37,99,235,0.18)",
+            tab === item.id ? "#ffffff" : "transparent",
+          color:
+            tab === item.id ? "#1d4ed8" : "#475569",
+          boxShadow:
+            tab === item.id
+              ? "0 2px 6px rgba(37,99,235,0.08)"
+              : "none",
+          whiteSpace: "nowrap",
+          flexShrink: 0,
         }}
         onMouseEnter={(e) => {
-          e.currentTarget.style.transform = "translateY(-1px)";
-          e.currentTarget.style.boxShadow =
-            "0 5px 14px rgba(37,99,235,0.25)";
+          if (tab !== item.id) {
+            e.currentTarget.style.background = "#e2e8f0";
+            e.currentTarget.style.color = "#1e293b";
+          }
         }}
         onMouseLeave={(e) => {
-          e.currentTarget.style.transform = "translateY(0)";
-          e.currentTarget.style.boxShadow =
-            "0 3px 10px rgba(37,99,235,0.18)";
+          if (tab !== item.id) {
+            e.currentTarget.style.background = "transparent";
+            e.currentTarget.style.color = "#475569";
+          }
         }}
       >
-        Đăng nhập
+        {item.label}
       </button>
-    </div>
-  )}
+    ))}
+
+    {/* ĐĂNG NHẬP */}
+    <button
+      type="button"
+      className="cta-btn"
+      onClick={() => setTab("login")}
+      style={{
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        gap: 7,
+        marginLeft: 3,
+        padding: "10px clamp(12px, 1.2vw, 19px)",
+        fontSize: "clamp(12px, 1vw, 14px)",
+        borderRadius: 11,
+        fontWeight: 700,
+        border: "none",
+        transition: "all 0.2s ease",
+        cursor: "pointer",
+        background:
+          tab === "login"
+            ? "#1d4ed8"
+            : "linear-gradient(135deg,#2563eb,#0ea5e9)",
+        color: "#ffffff",
+        boxShadow: "0 3px 10px rgba(37,99,235,0.18)",
+        whiteSpace: "nowrap",
+        flexShrink: 0,
+      }}
+      onMouseEnter={(e) => {
+        e.currentTarget.style.transform = "translateY(-1px)";
+        e.currentTarget.style.boxShadow =
+          "0 5px 14px rgba(37,99,235,0.25)";
+      }}
+      onMouseLeave={(e) => {
+        e.currentTarget.style.transform = "translateY(0)";
+        e.currentTarget.style.boxShadow =
+          "0 3px 10px rgba(37,99,235,0.18)";
+      }}
+    >
+      Đăng nhập
+    </button>
+  </div>
+)}
 
   {/* MENU MOBILE */}
   {isMobile && (
@@ -393,14 +425,16 @@ async function handleLogin() {
 }}
   >
     {[
-      { id: "home", label: "Trang chủ"},
-      { id: "about", label: "Giới thiệu"},
-      { id: "criteria", label: "Tiêu chuẩn Sinh viên 5 tốt"},
+      { id: "home", label: "Trang chủ" },
+      { id: "about", label: "Giới thiệu" },
+      { id: "criteria", label: "Tiêu chuẩn" },
+      { id: "vinhdanh", label: "Vinh danh" },
     ].map((item) => (
       <button
         key={item.id}
         onClick={() => {
           setTab(item.id);
+          scrollToSection(item.id);
           setMobileMenuOpen(false);
         }}
         style={{
@@ -3255,15 +3289,18 @@ minHeight: "clamp(340px, 48vh, 460px)",
   </>
 )}
 {tab === "about" && (
-  <div
-    style={{
-      background:
-        "linear-gradient(90deg, #32c8e8 0%, #62d8eb 40%, #a8eaf2 70%, #e4f9fb 100%)",
-      minHeight: "100%",
-      padding: isMobile ? "20px 12px" : "35px 5%",
-      boxSizing: "border-box",
-    }}
-  >
+<div
+  id="about"
+  style={{
+    display: tab === "about" ? "block" : "none",
+    scrollMarginTop: "90px",
+    background:
+      "linear-gradient(90deg, #32c8e8 0%, #62d8eb 40%, #a8eaf2 70%, #e4f9fb 100%)",
+    minHeight: "100%",
+    padding: isMobile ? "20px 12px" : "35px 5%",
+    boxSizing: "border-box",
+  }}
+>
 {/* PHIÊN BẢN HIỆN TẠI */}
 <div
   style={{
@@ -3652,16 +3689,19 @@ minHeight: "clamp(340px, 48vh, 460px)",
 )}
 
 {tab === "criteria" && (
-  <div
-    style={{
-      background:
-        "linear-gradient(90deg, #32c8e8 0%, #62d8eb 40%, #a8eaf2 70%, #e4f9fb 100%)",
-      minHeight: "100%",
-      padding: isMobile ? "20px 12px" : "30px 5%",
-      boxSizing: "border-box",
-      color: "#000000",
-    }}
-  >
+<div
+  id="criteria"
+  style={{
+    display: tab === "criteria" ? "block" : "none",
+    scrollMarginTop: "90px",
+    background:
+      "linear-gradient(90deg, #32c8e8 0%, #62d8eb 40%, #a8eaf2 70%, #e4f9fb 100%)",
+    minHeight: "100%",
+    padding: isMobile ? "20px 12px" : "30px 5%",
+    boxSizing: "border-box",
+    color: "#000000",
+  }}
+>
     {/* PHIÊN BẢN HIỆN TẠI */}
 <div
   style={{
@@ -4122,6 +4162,296 @@ minHeight: "clamp(340px, 48vh, 460px)",
     </div>
   </div>
 )}
+{/* ================= VINH DANH ================= */}
+{tab === "vinhdanh" && (
+  <div
+    id="vinhdanh"
+    style={{
+      background:
+        "linear-gradient(90deg, #32c8e8 0%, #62d8eb 40%, #a8eaf2 70%, #e4f9fb 100%)",
+      minHeight: "100vh",
+      padding: isMobile ? "25px 12px" : "40px 5%",
+      boxSizing: "border-box",
+    }}
+  >
+    <div
+      style={{
+        maxWidth: "1200px",
+        margin: "0 auto",
+        background: "#ffffff",
+        borderRadius: "24px",
+        padding: isMobile ? "25px 15px" : "40px",
+        textAlign: "center",
+        boxShadow: "0 10px 30px rgba(0,0,0,0.12)",
+      }}
+    >
+      <h1
+        style={{
+          color: "#087da5",
+          fontSize: isMobile ? "24px" : "34px",
+          fontWeight: 900,
+          marginBottom: "12px",
+        }}
+      >
+        🏆 VINH DANH SINH VIÊN 5 TỐT
+      </h1>
+
+      <p
+        style={{
+          color: "#64748b",
+          lineHeight: 1.8,
+          marginBottom: "25px",
+        }}
+      >
+        Nơi tôn vinh những gương mặt tiêu biểu trong phong trào
+        Sinh viên 5 tốt Trường Đại học Y Dược Buôn Ma Thuột.
+      </p>
+
+      {/* LỌC NĂM HỌC */}
+      {(() => {
+        const years = Array.from(
+          new Map(
+            vinhDanhData.map((item) => [
+              item.academic_year_id,
+              item.nam_hoc,
+            ])
+          ).entries()
+        ).sort((a, b) => Number(b[0]) - Number(a[0]));
+
+        const selectedYear =
+          vinhDanhYear ??
+          (years.length > 0 ? Number(years[0][0]) : null);
+
+        const students = vinhDanhData.filter(
+          (item) =>
+            Number(item.academic_year_id) === selectedYear
+        );
+
+        return (
+          <>
+            {years.length > 0 && (
+              <div
+                style={{
+                  marginBottom: "25px",
+                  display: "flex",
+                  justifyContent: "center",
+                  alignItems: "center",
+                  gap: "12px",
+                  flexWrap: "wrap",
+                }}
+              >
+                <label
+                  style={{
+                    fontWeight: 800,
+                    color: "#087da5",
+                  }}
+                >
+                  Năm học:
+                </label>
+
+                <select
+                  value={selectedYear ?? ""}
+                  onChange={(e) =>
+                    setVinhDanhYear(Number(e.target.value))
+                  }
+                  style={{
+                    padding: "12px 18px",
+                    borderRadius: "12px",
+                    border: "2px solid #32c8e8",
+                    fontSize: "16px",
+                    fontWeight: 700,
+                    color: "#087da5",
+                    background: "#f0f9ff",
+                    cursor: "pointer",
+                    outline: "none",
+                  }}
+                >
+                  {years.map(([id, name]) => (
+                    <option key={id} value={id}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            {/* SỐ LƯỢNG SINH VIÊN */}
+            {!vinhDanhLoading && (
+              <div
+                style={{
+                  background:
+                    "linear-gradient(135deg, #e0f7ff, #f0f9ff)",
+                  border: "1px solid #bae6fd",
+                  borderRadius: "20px",
+                  padding: "25px 15px",
+                  marginBottom: "30px",
+                }}
+              >
+                <div
+                  style={{
+                    fontSize: "45px",
+                    fontWeight: 900,
+                    color: "#0284c7",
+                  }}
+                >
+                  {students.length}
+                </div>
+
+                <div
+                  style={{
+                    color: "#0369a1",
+                    fontWeight: 800,
+                    fontSize: "16px",
+                  }}
+                >
+                  SINH VIÊN ĐẠT DANH HIỆU SINH VIÊN 5 TỐT
+                </div>
+
+                <div
+                  style={{
+                    color: "#64748b",
+                    marginTop: "8px",
+                  }}
+                >
+                  Năm học{" "}
+                  {years.find(
+                    ([id]) => Number(id) === selectedYear
+                  )?.[1] || ""}
+                </div>
+              </div>
+            )}
+
+            {/* DANH SÁCH */}
+            {vinhDanhLoading ? (
+              <div
+                style={{
+                  padding: "40px 10px",
+                  color: "#64748b",
+                  fontWeight: 600,
+                }}
+              >
+                Đang tải danh sách vinh danh...
+              </div>
+            ) : students.length === 0 ? (
+              <div
+                style={{
+                  padding: "35px 15px",
+                  background: "#f8fafc",
+                  borderRadius: "16px",
+                  color: "#64748b",
+                }}
+              >
+                Chưa có sinh viên đạt danh hiệu trong năm học này.
+              </div>
+            ) : (
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: isMobile
+                    ? "1fr"
+                    : "repeat(auto-fit, minmax(250px, 1fr))",
+                  gap: "18px",
+                  textAlign: "left",
+                }}
+              >
+                {students.map((student, index) => (
+                  <div
+                    key={student.user_id}
+                    style={{
+                      background:
+                        "linear-gradient(145deg, #ffffff, #f0f9ff)",
+                      border: "1px solid #bae6fd",
+                      borderRadius: "18px",
+                      padding: "22px",
+                      boxShadow:
+                        "0 5px 15px rgba(8,125,165,0.08)",
+                      transition: "transform 0.2s",
+                    }}
+                  >
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "14px",
+                        marginBottom: "15px",
+                      }}
+                    >
+                      <div
+                        style={{
+                          width: "48px",
+                          height: "48px",
+                          minWidth: "48px",
+                          borderRadius: "50%",
+                          background:
+                            "linear-gradient(135deg, #32c8e8, #087da5)",
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          color: "#ffffff",
+                          fontSize: "20px",
+                          fontWeight: 900,
+                        }}
+                      >
+                        {index + 1}
+                      </div>
+
+                      <div
+                        style={{
+                          fontSize: "17px",
+                          fontWeight: 900,
+                          color: "#075985",
+                          lineHeight: 1.5,
+                        }}
+                      >
+                        {student.ho_ten}
+                      </div>
+                    </div>
+
+                    <div
+                      style={{
+                        display: "flex",
+                        flexDirection: "column",
+                        gap: "8px",
+                        color: "#475569",
+                        fontSize: "14px",
+                      }}
+                    >
+                      <div>
+                        <strong>MSSV:</strong>{" "}
+                        {student.mssv || "—"}
+                      </div>
+
+                      <div>
+                        <strong>Lớp:</strong>{" "}
+                        {student.lop || "—"}
+                      </div>
+                    </div>
+
+                    <div
+                      style={{
+                        marginTop: "18px",
+                        padding: "10px",
+                        borderRadius: "12px",
+                        background: "#dcfce7",
+                        color: "#15803d",
+                        fontWeight: 800,
+                        textAlign: "center",
+                        fontSize: "13px",
+                      }}
+                    >
+                      🏆 SINH VIÊN 5 TỐT
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </>
+        );
+      })()}
+    </div>
+  </div>
+)}
+{/* ================= HẾT VINH DANH ================= */}
     </main>
 
     <Footer />
