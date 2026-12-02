@@ -12,7 +12,7 @@ function verifyUploadToken(token: string) {
 
     if (!payloadPart || !signaturePart) return null;
 
-    const secret = process.env.SUPABASE_SECRET_KEY;
+    const secret = process.env.SUPABASE_SECRET_ROLE_KEY;
 
     if (!secret) return null;
 

@@ -351,7 +351,7 @@ const payloadPart = Buffer.from(
   JSON.stringify(tokenPayload)
 ).toString("base64url");
 
-const secret = process.env.SUPABASE_SECRET_KEY;
+const secret = process.env.SUPABASE_SECRET_ROLE_KEY;
 
 if (!secret) {
   return NextResponse.json(
