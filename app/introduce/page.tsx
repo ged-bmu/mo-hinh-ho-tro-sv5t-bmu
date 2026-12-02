@@ -4268,8 +4268,6 @@ minHeight: "clamp(340px, 48vh, 460px)",
   </div>
 </div>
 
-
-
     {/* DANH SÁCH */}
     {loadingVinhDanh ? (
       <div
@@ -4295,7 +4293,14 @@ minHeight: "clamp(340px, 48vh, 460px)",
       </div>
     ) : (
       <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-        {vinhDanhData.map((student: any, index: number) => (
+        {[...vinhDanhData]
+  .sort((a: any, b: any) =>
+    (a.lop || "").localeCompare(b.lop || "", "vi", {
+      numeric: true,
+      sensitivity: "base",
+    })
+  )
+  .map((student: any, index: number) => (
           <div
             key={student.user_id || student.id || index}
             style={{
@@ -4380,18 +4385,6 @@ minHeight: "clamp(340px, 48vh, 460px)",
               >
                 Lớp: {student.lop || "Chưa cập nhật"}
               </div>
-            </div>
-
-            {/* DANH HIỆU */}
-            <div
-              style={{
-                color: "#d97706",
-                fontSize: isMobile ? 21 : 25,
-                flexShrink: 0,
-              }}
-              title="Sinh viên 5 tốt"
-            >
-              🏆
             </div>
           </div>
         ))}
