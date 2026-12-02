@@ -108,9 +108,12 @@ useEffect(() => {
   }, [id]);
 useEffect(() => {
   if (!id || !currentAcademicYearId) return;
+
   loadFiles();
   loadReports();
+  loadStudentYearStatus();
 }, [id, currentAcademicYearId]);
+
 async function loadCurrentAcademicYear() {
   const { data, error } = await supabase
     .from("academic_years")
@@ -206,24 +209,39 @@ async function loadStudent() {
     .single();
 
   if (error) {
+    console.error("Lỗi tải thông tin sinh viên:", error);
     return;
   }
 
-  const trangThaiValue =
-    data.trang_thai === "da_dat" ||
-    data.trang_thai === "khong_dat" ||
-    data.trang_thai === "can_xem_xet"
-      ? data.trang_thai
-      : "chua_danh_gia";
-
-  setProfile({
-    ...data,
-    trang_thai: trangThaiValue,
-  });
-
+  setProfile(data);
   setNhanXet(data.nhan_xet || "");
-  setTrangThai(trangThaiValue);
   setGhiChu(data.ghi_chu || "");
+}
+
+async function loadStudentYearStatus() {
+  if (!id || !currentAcademicYearId) return;
+
+  const { data, error } = await supabase
+    .from("student_year_profiles")
+    .select("trang_thai, nguoi_duyet_id")
+    .eq("user_id", id)
+    .eq("academic_year_id", currentAcademicYearId)
+    .maybeSingle();
+
+  if (error) {
+    console.error("Lỗi tải trạng thái hồ sơ năm học:", error);
+    return;
+  }
+
+  const status = data?.trang_thai || "chua_danh_gia";
+
+  setTrangThai(status);
+
+  setProfile((prev: any) => ({
+    ...prev,
+    trang_thai: status,
+    nguoi_duyet_id: data?.nguoi_duyet_id ?? null,
+  }));
 }
 
 async function loadFiles() {
@@ -288,7 +306,13 @@ async function loadFiles() {
     sortFiles(files.filter((file) => file.folder === "uu-tien"))
   );
 }
+
 async function updateTrangThai(value: string) {
+  if (!currentAcademicYearId) {
+    alert("Chưa xác định được năm học.");
+    return;
+  }
+
   const {
     data: { user },
     error: userError,
@@ -300,33 +324,32 @@ async function updateTrangThai(value: string) {
   }
 
   const { data, error } = await supabase
-    .from("profiles")
+    .from("student_year_profiles")
     .update({
       trang_thai: value,
       nguoi_duyet_id:
         value === "chua_danh_gia" ? null : user.id,
     })
-    .eq("id", id)
+    .eq("user_id", id)
+    .eq("academic_year_id", currentAcademicYearId)
     .select("trang_thai, nguoi_duyet_id")
     .single();
 
   if (error) {
-    alert(
-      "Cập nhật trạng thái thất bại: " +
-        error.message
-    );
+    console.error("LỖI CẬP NHẬT TRẠNG THÁI:", error);
+    alert("Cập nhật trạng thái thất bại: " + error.message);
     return;
   }
 
-  setTrangThai(value);
+  setTrangThai(data.trang_thai);
 
   setProfile((prev: any) => ({
     ...prev,
-    trang_thai: value,
-    nguoi_duyet_id:
-      data?.nguoi_duyet_id ?? null,
+    trang_thai: data.trang_thai,
+    nguoi_duyet_id: data.nguoi_duyet_id,
   }));
 }
+
 function getDriveFileId(url: string) {
   if (!url) return "";
 
@@ -942,7 +965,7 @@ return (
       <option value="chua_danh_gia">Chưa đánh giá</option>
       <option value="can_xem_xet">Cần xem xét</option>
       <option value="da_dat">Hồ sơ đã đạt</option>
-      <option value="khong_dat">Hồ sơ không đạt</option>
+      <option value="khong_dat">Không đạt</option>
     </select>
   </div>
 

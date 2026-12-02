@@ -6,6 +6,7 @@ import Footer from "../components/Footer";
 import { supabase } from "@/lib/supabase";
 import InstallButton from "../components/InstallButton";
 import { Eye, EyeOff } from "lucide-react";
+import Spinner from "../components/Spinner";
 
 export default function IntroducePage() {
  const [tab, setTab] = useState("home");
@@ -13,26 +14,72 @@ export default function IntroducePage() {
  const [vinhDanhData, setVinhDanhData] = useState<any[]>([]);
 const [vinhDanhLoading, setVinhDanhLoading] = useState(true);
 const [vinhDanhYear, setVinhDanhYear] = useState<number | null>(null);
+const [loadingVinhDanh, setLoadingVinhDanh] = useState(false);
+const [danhSachNamHocVinhDanh, setDanhSachNamHocVinhDanh] = useState<any[]>([]);
 
+// Tải danh sách năm học và mặc định chọn năm trước năm hiện tại
 useEffect(() => {
-  const fetchVinhDanh = async () => {
+  const fetchNamHocVinhDanh = async () => {
     const { data, error } = await supabase
-      .from("v_sv5t_danh_sach_dat")
-      .select("*")
-      .order("ho_ten", { ascending: true });
+      .from("academic_years")
+      .select("id, name, is_current")
+      .order("id", { ascending: true });
 
     if (error) {
-      console.error("Lỗi tải danh sách vinh danh:", error);
-      setVinhDanhData([]);
-    } else {
-      setVinhDanhData(data || []);
+      console.error("Lỗi tải năm học:", error);
+      return;
     }
 
-    setVinhDanhLoading(false);
+    const years = data || [];
+    setDanhSachNamHocVinhDanh(years);
+
+    const currentIndex = years.findIndex(
+      (year: any) => year.is_current === true
+    );
+
+    if (currentIndex > 0) {
+      const previousYear = years[currentIndex - 1];
+
+      console.log("Năm học hiện tại:", years[currentIndex]);
+      console.log("Năm học mặc định được chọn:", previousYear);
+
+      setVinhDanhYear(Number(previousYear.id));
+    } else {
+      setVinhDanhYear(null);
+    }
+  };
+
+  fetchNamHocVinhDanh();
+}, []);
+
+
+// Tải danh sách vinh danh theo năm học được chọn
+useEffect(() => {
+
+  const fetchVinhDanh = async () => {
+    setVinhDanhLoading(true);
+
+    try {
+      const { data, error } = await supabase
+        .from("v_sv5t_danh_sach_dat_avatar")
+        .select("*")
+        .eq("academic_year_id", vinhDanhYear)
+        .order("ho_ten", { ascending: true });
+      if (error) {
+        setVinhDanhData([]);
+        return;
+      }
+
+      setVinhDanhData(data || []);
+    } catch (error) {
+      setVinhDanhData([]);
+    } finally {
+      setVinhDanhLoading(false);
+    }
   };
 
   fetchVinhDanh();
-}, []);
+}, [vinhDanhYear]);
 
 useEffect(() => {
   const checkMobile = () => {
@@ -4163,294 +4210,196 @@ minHeight: "clamp(340px, 48vh, 460px)",
   </div>
 )}
 {/* ================= VINH DANH ================= */}
+
 {tab === "vinhdanh" && (
   <div
-    id="vinhdanh"
     style={{
-      background:
-        "linear-gradient(90deg, #32c8e8 0%, #62d8eb 40%, #a8eaf2 70%, #e4f9fb 100%)",
-      minHeight: "100vh",
-      padding: isMobile ? "25px 12px" : "40px 5%",
-      boxSizing: "border-box",
+      background: "#fff",
+      borderRadius: 18,
+      padding: isMobile ? 16 : 28,
+      boxShadow: "0 8px 30px rgba(15,23,42,0.06)",
+      border: "1px solid #e2e8f0",
     }}
   >
-    <div
+
+
+{/* TIÊU ĐỀ VINH DANH */}
+<div style={{ textAlign: "center", marginBottom: 24 }}>
+  <div
+  style={{
+    fontSize: isMobile ? 21 : 27,
+    fontWeight: 800,
+    color: "#1e3a8a",
+    textTransform: "uppercase",
+  }}
+>
+  Vinh danh sinh viên 5 tốt
+  {isMobile && <br />}
+  cấp Trường
+</div>
+  <div style={{ marginTop: 14 }}>
+    <select
+      value={vinhDanhYear ?? ""}
+      onChange={(e) =>
+        setVinhDanhYear(
+          e.target.value ? Number(e.target.value) : null
+        )
+      }
       style={{
-        maxWidth: "1200px",
-        margin: "0 auto",
-        background: "#ffffff",
-        borderRadius: "24px",
-        padding: isMobile ? "25px 15px" : "40px",
-        textAlign: "center",
-        boxShadow: "0 10px 30px rgba(0,0,0,0.12)",
+        padding: "10px 16px",
+        borderRadius: 10,
+        border: "1px solid #cbd5e1",
+        fontSize: 14,
+        fontWeight: 600,
+        color: "#1e3a8a",
+        background: "#fff",
+        minWidth: 190,
+        cursor: "pointer",
       }}
     >
-      <h1
+      {danhSachNamHocVinhDanh
+        .filter((year: any) => !year.is_current)
+        .map((year: any) => (
+          <option key={year.id} value={year.id}>
+            Năm học {year.name}
+          </option>
+        ))}
+    </select>
+  </div>
+</div>
+
+
+
+    {/* DANH SÁCH */}
+    {loadingVinhDanh ? (
+      <div
         style={{
-          color: "#087da5",
-          fontSize: isMobile ? "24px" : "34px",
-          fontWeight: 900,
-          marginBottom: "12px",
+          display: "flex",
+          justifyContent: "center",
+          padding: 40,
         }}
       >
-        🏆 VINH DANH SINH VIÊN 5 TỐT
-      </h1>
-
-      <p
+        <Spinner />
+      </div>
+    ) : vinhDanhData.length === 0 ? (
+      <div
         style={{
+          textAlign: "center",
+          padding: 40,
           color: "#64748b",
-          lineHeight: 1.8,
-          marginBottom: "25px",
+          background: "#f8fafc",
+          borderRadius: 14,
         }}
       >
-        Nơi tôn vinh những gương mặt tiêu biểu trong phong trào
-        Sinh viên 5 tốt Trường Đại học Y Dược Buôn Ma Thuột.
-      </p>
+        Chưa có sinh viên được vinh danh trong năm học này.
+      </div>
+    ) : (
+      <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+        {vinhDanhData.map((student: any, index: number) => (
+          <div
+            key={student.user_id || student.id || index}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: isMobile ? 12 : 20,
+              padding: isMobile ? "12px" : "14px 20px",
+              border: "1px solid #e2e8f0",
+              borderRadius: 14,
+              background: "#fff",
+              transition: "all .2s ease",
+            }}
+          >
+            {/* SỐ THỨ TỰ */}
+            <div
+              style={{
+                width: 30,
+                minWidth: 30,
+                height: 30,
+                borderRadius: "50%",
+                background: index < 3 ? "#fef3c7" : "#eff6ff",
+                color: index < 3 ? "#b45309" : "#1d4ed8",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                fontWeight: 800,
+                fontSize: 14,
+              }}
+            >
+              {index + 1}
+            </div>
 
-      {/* LỌC NĂM HỌC */}
-      {(() => {
-        const years = Array.from(
-          new Map(
-            vinhDanhData.map((item) => [
-              item.academic_year_id,
-              item.nam_hoc,
-            ])
-          ).entries()
-        ).sort((a, b) => Number(b[0]) - Number(a[0]));
+            {/* ẢNH THẺ */}
+            <div
+              style={{
+                width: isMobile ? 58 : 68,
+                height: isMobile ? 58 : 68,
+                minWidth: isMobile ? 58 : 68,
+                borderRadius: "50%",
+                overflow: "hidden",
+                border: "3px solid #dbeafe",
+                background: "#f1f5f9",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              {student.avatar ? (
+                <img
+                  src={student.avatar}
+                  alt={`Ảnh ${student.ho_ten || "sinh viên"}`}
+                  style={{
+                    width: "100%",
+                    height: "100%",
+                    objectFit: "cover",
+                  }}
+                />
+              ) : (
+                <span style={{ fontSize: 25 }}>👤</span>
+              )}
+            </div>
 
-        const selectedYear =
-          vinhDanhYear ??
-          (years.length > 0 ? Number(years[0][0]) : null);
-
-        const students = vinhDanhData.filter(
-          (item) =>
-            Number(item.academic_year_id) === selectedYear
-        );
-
-        return (
-          <>
-            {years.length > 0 && (
+            {/* THÔNG TIN */}
+            <div style={{ flex: 1, minWidth: 0 }}>
               <div
                 style={{
-                  marginBottom: "25px",
-                  display: "flex",
-                  justifyContent: "center",
-                  alignItems: "center",
-                  gap: "12px",
-                  flexWrap: "wrap",
+                  fontWeight: 750,
+                  color: "#1e293b",
+                  fontSize: isMobile ? 15 : 17,
+                  overflowWrap: "anywhere",
                 }}
               >
-                <label
-                  style={{
-                    fontWeight: 800,
-                    color: "#087da5",
-                  }}
-                >
-                  Năm học:
-                </label>
-
-                <select
-                  value={selectedYear ?? ""}
-                  onChange={(e) =>
-                    setVinhDanhYear(Number(e.target.value))
-                  }
-                  style={{
-                    padding: "12px 18px",
-                    borderRadius: "12px",
-                    border: "2px solid #32c8e8",
-                    fontSize: "16px",
-                    fontWeight: 700,
-                    color: "#087da5",
-                    background: "#f0f9ff",
-                    cursor: "pointer",
-                    outline: "none",
-                  }}
-                >
-                  {years.map(([id, name]) => (
-                    <option key={id} value={id}>
-                      {name}
-                    </option>
-                  ))}
-                </select>
+                {student.ho_ten || "Chưa cập nhật họ tên"}
               </div>
-            )}
 
-            {/* SỐ LƯỢNG SINH VIÊN */}
-            {!vinhDanhLoading && (
               <div
                 style={{
-                  background:
-                    "linear-gradient(135deg, #e0f7ff, #f0f9ff)",
-                  border: "1px solid #bae6fd",
-                  borderRadius: "20px",
-                  padding: "25px 15px",
-                  marginBottom: "30px",
-                }}
-              >
-                <div
-                  style={{
-                    fontSize: "45px",
-                    fontWeight: 900,
-                    color: "#0284c7",
-                  }}
-                >
-                  {students.length}
-                </div>
-
-                <div
-                  style={{
-                    color: "#0369a1",
-                    fontWeight: 800,
-                    fontSize: "16px",
-                  }}
-                >
-                  SINH VIÊN ĐẠT DANH HIỆU SINH VIÊN 5 TỐT
-                </div>
-
-                <div
-                  style={{
-                    color: "#64748b",
-                    marginTop: "8px",
-                  }}
-                >
-                  Năm học{" "}
-                  {years.find(
-                    ([id]) => Number(id) === selectedYear
-                  )?.[1] || ""}
-                </div>
-              </div>
-            )}
-
-            {/* DANH SÁCH */}
-            {vinhDanhLoading ? (
-              <div
-                style={{
-                  padding: "40px 10px",
+                  marginTop: 5,
                   color: "#64748b",
-                  fontWeight: 600,
+                  fontSize: 13,
                 }}
               >
-                Đang tải danh sách vinh danh...
+                Lớp: {student.lop || "Chưa cập nhật"}
               </div>
-            ) : students.length === 0 ? (
-              <div
-                style={{
-                  padding: "35px 15px",
-                  background: "#f8fafc",
-                  borderRadius: "16px",
-                  color: "#64748b",
-                }}
-              >
-                Chưa có sinh viên đạt danh hiệu trong năm học này.
-              </div>
-            ) : (
-              <div
-                style={{
-                  display: "grid",
-                  gridTemplateColumns: isMobile
-                    ? "1fr"
-                    : "repeat(auto-fit, minmax(250px, 1fr))",
-                  gap: "18px",
-                  textAlign: "left",
-                }}
-              >
-                {students.map((student, index) => (
-                  <div
-                    key={student.user_id}
-                    style={{
-                      background:
-                        "linear-gradient(145deg, #ffffff, #f0f9ff)",
-                      border: "1px solid #bae6fd",
-                      borderRadius: "18px",
-                      padding: "22px",
-                      boxShadow:
-                        "0 5px 15px rgba(8,125,165,0.08)",
-                      transition: "transform 0.2s",
-                    }}
-                  >
-                    <div
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: "14px",
-                        marginBottom: "15px",
-                      }}
-                    >
-                      <div
-                        style={{
-                          width: "48px",
-                          height: "48px",
-                          minWidth: "48px",
-                          borderRadius: "50%",
-                          background:
-                            "linear-gradient(135deg, #32c8e8, #087da5)",
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "center",
-                          color: "#ffffff",
-                          fontSize: "20px",
-                          fontWeight: 900,
-                        }}
-                      >
-                        {index + 1}
-                      </div>
+            </div>
 
-                      <div
-                        style={{
-                          fontSize: "17px",
-                          fontWeight: 900,
-                          color: "#075985",
-                          lineHeight: 1.5,
-                        }}
-                      >
-                        {student.ho_ten}
-                      </div>
-                    </div>
-
-                    <div
-                      style={{
-                        display: "flex",
-                        flexDirection: "column",
-                        gap: "8px",
-                        color: "#475569",
-                        fontSize: "14px",
-                      }}
-                    >
-                      <div>
-                        <strong>MSSV:</strong>{" "}
-                        {student.mssv || "—"}
-                      </div>
-
-                      <div>
-                        <strong>Lớp:</strong>{" "}
-                        {student.lop || "—"}
-                      </div>
-                    </div>
-
-                    <div
-                      style={{
-                        marginTop: "18px",
-                        padding: "10px",
-                        borderRadius: "12px",
-                        background: "#dcfce7",
-                        color: "#15803d",
-                        fontWeight: 800,
-                        textAlign: "center",
-                        fontSize: "13px",
-                      }}
-                    >
-                      🏆 SINH VIÊN 5 TỐT
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </>
-        );
-      })()}
-    </div>
+            {/* DANH HIỆU */}
+            <div
+              style={{
+                color: "#d97706",
+                fontSize: isMobile ? 21 : 25,
+                flexShrink: 0,
+              }}
+              title="Sinh viên 5 tốt"
+            >
+              🏆
+            </div>
+          </div>
+        ))}
+      </div>
+    )}
   </div>
 )}
+
 {/* ================= HẾT VINH DANH ================= */}
     </main>
 

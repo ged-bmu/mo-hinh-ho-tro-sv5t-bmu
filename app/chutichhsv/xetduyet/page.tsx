@@ -1302,7 +1302,7 @@ const exportExcel = async () => {
     <option value="chua_danh_gia">Chưa đánh giá</option>
     <option value="can_xem_xet">Cần xem xét</option>
     <option value="da_dat">Hồ sơ đã đạt</option>
-    <option value="khong_dat">Hồ sơ không đạt</option>
+    <option value="khong_dat">Không đạt</option>
   </select>
 
 
@@ -1613,7 +1613,7 @@ const exportExcel = async () => {
               color: "#15803d",
             },
             khong_dat: {
-              label: "Hồ sơ không đạt",
+              label: "Không đạt",
               background: "#fee2e2",
               color: "#b91c1c",
             },
@@ -1920,7 +1920,7 @@ const exportExcel = async () => {
                     <option value="chua_danh_gia">Chưa đánh giá</option>
                     <option value="can_xem_xet">Cần xem xét</option>
                     <option value="da_dat">Hồ sơ đã đạt</option>
-                    <option value="khong_dat">Hồ sơ không đạt</option>
+                    <option value="khong_dat">Không đạt</option>
                   </select>
                 </div>
 

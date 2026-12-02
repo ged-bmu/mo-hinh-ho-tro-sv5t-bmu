@@ -1531,7 +1531,7 @@ export default function BCHPage() {
                 </option>
 
                 <option value="khong_dat">
-                  Hồ sơ không đạt
+                  Không đạt
                 </option>
               </select>
             </div>
@@ -1672,7 +1672,7 @@ export default function BCHPage() {
                         khong_dat:
                           {
                             label:
-                              "Hồ sơ không đạt",
+                              "Không đạt",
                             background:
                               "#fee2e2",
                             color:

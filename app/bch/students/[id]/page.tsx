@@ -864,7 +864,7 @@ return (
       <option value="chua_danh_gia">Chưa đánh giá</option>
       <option value="can_xem_xet">Cần xem xét</option>
       <option value="da_dat">Hồ sơ đã đạt</option>
-      <option value="khong_dat">Hồ sơ không đạt</option>
+      <option value="khong_dat">Không đạt</option>
     </select>
   </div>
 
