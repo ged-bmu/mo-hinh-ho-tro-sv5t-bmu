@@ -72,7 +72,7 @@ const {
   error: profileError,
 } = await supabase
   .from("profiles")
-  .select("id, ho_ten, lop");
+  .select("id, ho_ten, lop, avatar");
 
   if (profileError) {
     console.log("Lỗi lấy sinh viên:", profileError);
@@ -830,7 +830,7 @@ onClick={() => {
                       className={`
                         flex h-12 w-12
                         items-center justify-center
-                        rounded-2xl
+                        overflow-hidden rounded-full
                         text-sm font-bold
                         ${
                           isSelected
@@ -839,14 +839,22 @@ onClick={() => {
                         }
                       `}
                     >
-                      {name
-                        .trim()
-                        .split(/\s+/)
-                        .slice(-2)
-                        .map((x: string) =>
-                          x[0]?.toUpperCase()
-                        )
-                        .join("")}
+                      {item.profiles?.avatar ? (
+                        <img
+                          src={item.profiles.avatar}
+                          alt={name}
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        name
+                          .trim()
+                          .split(/\s+/)
+                          .slice(-2)
+                          .map((x: string) =>
+                            x[0]?.toUpperCase()
+                          )
+                          .join("")
+                      )}
                     </div>
 
                     <span

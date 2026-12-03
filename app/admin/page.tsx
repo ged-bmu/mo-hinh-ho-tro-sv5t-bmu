@@ -1308,13 +1308,13 @@ return (
 /* Cố định độ rộng từng cột */
 .admin-table th:nth-child(1),
 .admin-table td:nth-child(1) {
-  width: 5%;
+  width: 7%;
   text-align: center;
 }
 
 .admin-table th:nth-child(2),
 .admin-table td:nth-child(2) {
-  width: 18%;
+  width: 16%;
   text-align: left;
 }
 
@@ -2824,7 +2824,7 @@ return (
 
                     <thead>
                       <tr>
-                        <th>STT</th>
+                        <th>Avatar</th>
 
                         <th className="admin-table-name">
                           Họ tên
@@ -2858,7 +2858,7 @@ return (
 
                     <tbody>
                       {filteredStudents.map(
-                        (sv, index) => {
+                        (sv) => {
                           const criteria = [
                             {
                               field: "dao-duc",
@@ -2927,13 +2927,26 @@ return (
                           return (
                             <tr key={sv.id}>
 
-                              <td
-                                style={{
-                                  textAlign:
-                                    "center",
-                                }}
-                              >
-                                {index + 1}
+                              <td>
+                                {sv.avatar ? (
+                                  <Image
+                                    src={sv.avatar}
+                                    alt={`Ảnh đại diện ${sv.ho_ten || "sinh viên"}`}
+                                    width={40}
+                                    height={40}
+                                    unoptimized
+                                    className="mx-auto h-10 w-10 rounded-full object-cover"
+                                  />
+                                ) : (
+                                  <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-blue-100 text-sm font-bold text-blue-700">
+                                    {sv.ho_ten
+                                      ?.trim()
+                                      .split(/\s+/)
+                                      .slice(-2)
+                                      .map((part: string) => part[0]?.toUpperCase())
+                                      .join("") || "?"}
+                                  </div>
+                                )}
                               </td>
 
                               <td className="admin-table-name">

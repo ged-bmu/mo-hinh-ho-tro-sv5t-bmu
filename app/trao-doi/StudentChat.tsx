@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Image from "next/image";
 import { supabase } from "@/lib/supabase";
 import { GraduationCap, House } from "lucide-react";
 import Header from "../components/Header";
@@ -434,16 +435,35 @@ console.log(data?.[0]);
             
             </div>
 
-<ChatMessages
-  messages={messages}
-  bottomRef={bottomRef}
-  messagesContainerRef={messagesContainerRef}
-  viewerRole="user"
-  onReply={setReplyMessage}
-  onMessageUpdated={updateMessage}
-  onLoadReferencedMessage={loadReferencedMessage}
-  inputRef={inputRef}
-/>
+<div className="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-[linear-gradient(135deg,#edfaff_0%,#f7fbff_48%,#eaf4ff_100%)]">
+  <div
+    aria-hidden="true"
+    className="pointer-events-none absolute inset-0 overflow-hidden"
+  >
+    <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
+      <Image
+        src="/bonghoa5tot.png"
+        alt=""
+        width={360}
+        height={360}
+        className="h-[280px] w-[280px] select-none object-contain opacity-[0.12] blur-[1px] md:h-[360px] md:w-[360px]"
+      />
+    </div>
+  </div>
+
+  <div className="relative z-10 flex min-h-0 flex-1 flex-col">
+    <ChatMessages
+      messages={messages}
+      bottomRef={bottomRef}
+      messagesContainerRef={messagesContainerRef}
+      viewerRole="user"
+      onReply={setReplyMessage}
+      onMessageUpdated={updateMessage}
+      onLoadReferencedMessage={loadReferencedMessage}
+      inputRef={inputRef}
+    />
+  </div>
+</div>
 
          <ChatInput
   message={message}

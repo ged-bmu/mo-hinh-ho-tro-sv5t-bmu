@@ -261,18 +261,27 @@ const [success, setSuccess] = useState("");
 
         setAdditionalTitles(titleMap);
 
-        // LẤY ĐÁNH GIÁ
-        const evaluationMap: Record<number, Evaluation> = {};
+            // LẤY ĐÁNH GIÁ
+            const evaluationMap: Record<number, Evaluation> = {};
 
-        (evaluationsResult.data || []).forEach((entry) => {
-          evaluationMap[entry.criterion_item_id] = {
+            (evaluationsResult.data || []).forEach((entry) => {
+            evaluationMap[entry.criterion_item_id] = {
             criterion_item_id: entry.criterion_item_id,
             completion_percent: Number(
               entry.completion_percent ?? 0
             ),
             comment: entry.comment || "",
-          };
-        });
+            };
+            });
+
+            // QUAN TRỌNG: ĐƯA DỮ LIỆU ĐÃ TẢI TỪ SUPABASE VÀO STATE
+            setEvaluations(evaluationMap);
+
+            await syncCriteriaResults(
+            year.id,
+            loadedItems,
+            evaluationMap
+            );
 
         await syncCriteriaResults(
   year.id,
@@ -755,7 +764,7 @@ function renderItemRow(
           <span className="bd-eyebrow">
             KẾT QUẢ ĐÁNH GIÁ
           </span>
-          <h2>Bảng đánh giá mức độ hoàn thành năm học {yearName}</h2>
+          <h2>Bảng đánh giá mức độ hoàn thành Hồ sơ Sinh viên 5 tốt năm học {yearName}</h2>
         </div>
 
         <div className="bd-total">
@@ -890,24 +899,6 @@ function renderItemRow(
           })}
         </table>
       </div>
-
-{/* TRẠNG THÁI TỰ ĐỘNG LƯU */}
-<div className="bd-save-area">
-  <div>
-    <span>Tổng mức hoàn thành hồ sơ</span>
-    <strong>{totalPercent.toFixed(2)}%</strong>
-  </div>
-
-  <div className="bd-autosave-status">
-    {saving ? (
-      <span>⏳ Đang tự động lưu...</span>
-    ) : hasChanges ? (
-      <span>● Đang chờ lưu thay đổi...</span>
-    ) : (
-      <span>✓ Đã lưu tự động</span>
-    )}
-  </div>
-</div>
 
       {/* MODAL MINH CHỨNG */}
       {selectedEvidenceItem && (
@@ -1074,39 +1065,38 @@ function renderItemRow(
 
       <style jsx>{`
         .bd-container {
-  width: calc(100% - 40px);
-  max-width: 1600px;
-  margin: 32px auto;
-  box-sizing: border-box;
-  color: #172b4d;
-  font-family: inherit;
-  padding: 24px;
-  border: 1px solid #e2e8f0;
-  border-radius: 24px;
-  background: linear-gradient(145deg, #f8fbff 0%, #f0fdfa 100%);
-  box-shadow: 0 18px 50px rgba(30, 64, 89, 0.09);
-}
+          width: calc(100% - 40px);
+          max-width: 1600px;
+          margin: 32px auto;
+          box-sizing: border-box;
+          color: #172b4d;
+          font-family: inherit;
+          padding: 24px;
+          border: 1px solid #e2e8f0;
+          border-radius: 24px;
+          background: linear-gradient(145deg, #f8fbff 0%, #f0fdfa 100%);
+          box-shadow: 0 18px 50px rgba(30, 64, 89, 0.09);
+        }
 
         .bd-summary {
           display: flex;
           justify-content: space-between;
           align-items: center;
-          gap: 20px;
-          padding: 28px 30px;
+          gap: 16px;
+          padding: 14px 20px;
           border: 1px solid #dbeafe;
-          border-radius: 20px;
+          border-radius: 16px;
           background: linear-gradient(120deg, #ffffff 0%, #eff6ff 58%, #ecfdf5 100%);
-          box-shadow: 0 13px 28px rgba(37, 99, 235, 0.08);
-          margin-bottom: 18px;
+          box-shadow: 0 8px 20px rgba(37, 99, 235, 0.06);
+          margin-bottom: 14px;
         }
-
-        .bd-eyebrow {
-          color: #2563eb;
-          font-size: 13px;
+        .bd-summary h2 {
+          margin: 4px 0;
+          color: #172554;
+          font-size: 18px;
           font-weight: 800;
-          letter-spacing: 1.2px;
+          line-height: 1.35;
         }
-
         .bd-summary h2 {
           margin: 7px 0;
           color: #172554;
@@ -1122,11 +1112,11 @@ function renderItemRow(
         }
 
         .bd-total {
-          width: 220px;
+          width: 200px;
           flex-shrink: 0;
           display: flex;
           flex-direction: column;
-          gap: 5px;
+          gap: 3px;
         }
 
         .bd-total > span,
@@ -1222,20 +1212,20 @@ function renderItemRow(
         }
 
         .bd-col-content {
-  width: 36%;
-}
+          width: 45%;
+        }
 
-.bd-col-evidence {
-  width: 17%;
-}
+        .bd-col-evidence {
+          width: 15%;
+        }
 
-.bd-col-percent {
-  width: 16%;
-}
+        .bd-col-percent {
+          width: 14%;
+        }
 
-.bd-col-comment {
-  width: 31%;
-}
+        .bd-col-comment {
+          width: 22%;
+        }
 
         .bd-item-row td {
   padding: 13px 14px;

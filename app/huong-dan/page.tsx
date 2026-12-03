@@ -4,11 +4,12 @@
 import { useState } from "react";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
+import AppIcon, { type AppIconName } from "../components/AppIcon";
 
 type Section = {
   id: string;
   number: string;
-  icon: string;
+  icon: AppIconName;
   title: string;
   subtitle: string;
   content: React.ReactNode;
@@ -104,21 +105,21 @@ function Note({
       border: "#BFDBFE",
       title: "#1D4ED8",
       text: "#1E40AF",
-      icon: "💡",
+      icon: "info" as const,
     },
     orange: {
       bg: "#FFF7ED",
       border: "#FED7AA",
       title: "#C2410C",
       text: "#9A3412",
-      icon: "⚠️",
+      icon: "warning" as const,
     },
     green: {
       bg: "#F0FDF4",
       border: "#BBF7D0",
       title: "#15803D",
       text: "#166534",
-      icon: "✓",
+      icon: "check" as const,
     },
   };
 
@@ -137,8 +138,8 @@ function Note({
         margin: "14px 0",
       }}
     >
-      <div style={{ fontSize: 19, flexShrink: 0 }}>
-        {c.icon}
+      <div style={{ flexShrink: 0 }}>
+        <AppIcon name={c.icon} size={19} />
       </div>
 
       <div style={{ minWidth: 0 }}>
@@ -201,7 +202,7 @@ const [showReminder, setShowReminder] = useState(false);
     {
       id: "start",
       number: "01",
-      icon: "🚀",
+      icon: "zap",
       title: "Truy cập và cài đặt hệ thống",
       subtitle: "Tìm kiếm, truy cập và cài đặt ứng dụng trên thiết bị",
       content: (
@@ -265,7 +266,7 @@ const [showReminder, setShowReminder] = useState(false);
               }}
             >
               https://mo-hinh-ho-tro-sv5t-bmu.vercel.app/
-              ↗
+              <AppIcon name="external-link" size={14} style={{ marginLeft: 5, verticalAlign: "middle" }} />
             </a>
           </div>
 
@@ -345,7 +346,7 @@ const [showReminder, setShowReminder] = useState(false);
     {
       id: "account",
       number: "02",
-      icon: "👤",
+      icon: "users",
       title: "Đăng ký và đăng nhập tài khoản",
       subtitle: "Tạo tài khoản cá nhân để sử dụng các chức năng",
       content: (
@@ -432,7 +433,7 @@ const [showReminder, setShowReminder] = useState(false);
     {
       id: "overview",
       number: "03",
-      icon: "🖥️",
+      icon: "home",
       title: "Tổng quan giao diện và các chức năng",
       subtitle: "Làm quen với các khu vực làm việc của hệ thống",
       content: (
@@ -447,33 +448,33 @@ const [showReminder, setShowReminder] = useState(false);
 
           <SubHeading>Các chức năng chính</SubHeading>
 
-          {[
+          {([
             {
-              icon: "📋",
+              icon: "folder",
               title: "Hồ sơ Sinh viên 5 tốt",
               desc: "Nơi sinh viên kê khai thành tích, viết báo cáo và tải lên minh chứng tương ứng với từng tiêu chí Sinh viên 5 tốt.",
             },
             {
-              icon: "📊",
+              icon: "chart",
               title: "Xem báo cáo",
               desc: "Theo dõi thông tin báo cáo, tình trạng hồ sơ và các nội dung đã được cập nhật.",
             },
             {
-              icon: "❓",
+              icon: "help",
               title: "Xem tiêu chuẩn Sinh viên 5 tốt",
               desc: "Tra cứu các tiêu chuẩn thuộc danh hiệu Sinh viên 5 tốt để chủ động xác định nội dung cần phấn đấu.",
             },
             {
-              icon: "📅",
+              icon: "calendar",
               title: "Hoạt động sắp diễn ra",
               desc: "Theo dõi các chương trình, hoạt động được cập nhật trên hệ thống.",
             },
             {
-              icon: "🔔",
+              icon: "bell",
               title: "Thông báo",
               desc: "Theo dõi các thông tin mới liên quan đến hồ sơ, thời hạn, kết quả và hoạt động.",
             },
-          ].map((item, index) => (
+          ] as const).map((item, index) => (
             <div
               key={index}
               style={{
@@ -494,10 +495,9 @@ const [showReminder, setShowReminder] = useState(false);
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
-                  fontSize: 19,
                 }}
               >
-                {item.icon}
+                <AppIcon name={item.icon} size={20} />
               </div>
 
               <div>
@@ -540,7 +540,7 @@ const [showReminder, setShowReminder] = useState(false);
     {
       id: "profile",
       number: "04",
-      icon: "📂",
+      icon: "folder-open",
       title: "Hồ sơ Sinh viên 5 tốt Sinh viên 5 tốt",
       subtitle: "Lựa chọn tiêu chí và kê khai thành tích",
       content: (
@@ -578,13 +578,13 @@ const [showReminder, setShowReminder] = useState(false);
               margin: "14px 0",
             }}
           >
-            {[
-              ["Đạo đức tốt"],
-              ["Học tập tốt"],
-              ["Thể lực tốt"],
-              ["Tình nguyện tốt"],
-              ["Hội nhập tốt"],
-            ].map(([icon, title]) => (
+            {([
+              ["heart", "Đạo đức tốt"],
+              ["graduation", "Học tập tốt"],
+              ["dumbbell", "Thể lực tốt"],
+              ["sprout", "Tình nguyện tốt"],
+              ["globe", "Hội nhập tốt"],
+            ] as const).map(([icon, title]) => (
               <div
                 key={title}
                 style={{
@@ -598,7 +598,7 @@ const [showReminder, setShowReminder] = useState(false);
                   minWidth: 0,
                 }}
               >
-                <span style={{ fontSize: 19 }}>{icon}</span>
+                <AppIcon name={icon} size={19} />
 
                 <span
                   style={{
@@ -677,7 +677,7 @@ const [showReminder, setShowReminder] = useState(false);
     {
       id: "report",
       number: "05",
-      icon: "✍️",
+      icon: "pencil",
       title: "Hướng dẫn viết báo cáo thành tích",
       subtitle: "Cách trình bày nội dung thành tích theo quy định",
       content: (
@@ -885,7 +885,7 @@ const [showReminder, setShowReminder] = useState(false);
     {
       id: "evidence",
       number: "06",
-      icon: "📎",
+      icon: "paperclip",
       title: "Tải lên và đặt tên minh chứng",
       subtitle: "Đảm bảo báo cáo và tệp minh chứng tương ứng",
       content: (
@@ -1055,7 +1055,7 @@ const [showReminder, setShowReminder] = useState(false);
                   gap: 7,
                 }}
               >
-                <span>📄</span>
+                <AppIcon name="file" size={16} />
 
                 <span
                   style={{
@@ -1125,7 +1125,7 @@ const [showReminder, setShowReminder] = useState(false);
     {
       id: "check",
       number: "07",
-      icon: "🔍",
+      icon: "search",
       title: "Kiểm tra và hoàn thiện báo cáo",
       subtitle: "Rà soát toàn bộ hồ sơ trước khi gửi",
       content: (
@@ -1186,7 +1186,7 @@ const [showReminder, setShowReminder] = useState(false);
                   fontWeight: 800,
                 }}
               >
-                ✓
+                <AppIcon name="check" size={15} />
               </span>
 
               <span
@@ -1214,7 +1214,7 @@ const [showReminder, setShowReminder] = useState(false);
               margin: "12px 0",
             }}
           >
-            <div style={{ fontSize: 27 }}>🖼️</div>
+            <div><AppIcon name="file" size={27} /></div>
 
             <div>
               <div
@@ -1271,7 +1271,7 @@ const [showReminder, setShowReminder] = useState(false);
     {
       id: "submit",
       number: "08",
-      icon: "📤",
+      icon: "upload",
       title: "Gửi hồ sơ Sinh viên 5 tốt",
       subtitle: "Hoàn tất quy trình gửi báo cáo và minh chứng",
       content: (
@@ -1310,7 +1310,7 @@ const [showReminder, setShowReminder] = useState(false);
                   margin: "9px 0",
                 }}
               >
-                <span style={{ color: "#16A34A" }}>✓</span>
+                <span style={{ color: "#16A34A" }}><AppIcon name="check" size={16} /></span>
 
                 <span
                   style={{
@@ -1411,7 +1411,7 @@ const [showReminder, setShowReminder] = useState(false);
     {
       id: "notification",
       number: "09",
-      icon: "🔔",
+      icon: "bell",
       title: "Cài đặt và nhận thông báo trên điện thoại",
       subtitle: "Theo dõi thông tin mới và hoạt động sắp diễn ra",
       content: (
@@ -1433,7 +1433,7 @@ const [showReminder, setShowReminder] = useState(false);
               borderBottom: "1px solid #F1F5F9",
             }}
           >
-            <span style={{ fontSize: 23 }}>📋</span>
+            <AppIcon name="clipboard" size={23} />
 
             <div>
               <div
@@ -1468,7 +1468,7 @@ const [showReminder, setShowReminder] = useState(false);
               padding: "12px 0",
             }}
           >
-            <span style={{ fontSize: 23 }}>📅</span>
+            <AppIcon name="calendar" size={23} />
 
             <div>
               <div
@@ -1607,7 +1607,7 @@ const [showReminder, setShowReminder] = useState(false);
     {
       id: "bangdiem",
       number: "10",
-      icon: "📊",
+      icon: "chart",
       title: "Sử dụng chức năng Bảng điểm",
       subtitle: "Theo dõi điểm học tập và tính điểm các học phần",
       content: (
@@ -1639,7 +1639,7 @@ const [showReminder, setShowReminder] = useState(false);
     {
       id: "activities",
       number: "11",
-      icon: "📅",
+      icon: "calendar",
       title: "Theo dõi hoạt động",
       subtitle: "Tìm kiếm, lọc và xem thông tin các hoạt động",
       content: (
@@ -1667,7 +1667,7 @@ const [showReminder, setShowReminder] = useState(false);
     {
       id: "settings",
       number: "12",
-      icon: "⚙️",
+      icon: "settings",
       title: "Cài đặt tài khoản",
       subtitle: "Cập nhật thông tin, thông báo và mật khẩu",
       content: (
@@ -1752,9 +1752,9 @@ const [showReminder, setShowReminder] = useState(false);
             <aside className="guide-sidebar">
 
               <a href="/" className="guide-home">
-                <span className="guide-home-icon">⌂</span>
+                <span className="guide-home-icon"><AppIcon name="home" size={19} /></span>
                 <span>Về trang chủ</span>
-                <span className="guide-home-arrow">→</span>
+                <span className="guide-home-arrow"><AppIcon name="chevron-right" size={16} /></span>
               </a>
 
               <div className="guide-sidebar-heading">
@@ -1791,7 +1791,7 @@ const [showReminder, setShowReminder] = useState(false);
                       </span>
 
                       <span className="guide-nav-icon">
-                        {section.icon}
+                        <AppIcon name={section.icon} size={18} />
                       </span>
 
                       <span className="guide-nav-text">
@@ -1805,7 +1805,7 @@ const [showReminder, setShowReminder] = useState(false);
                       </span>
 
                       <span className="guide-nav-arrow">
-                        {isActive ? "●" : "›"}
+                        <AppIcon name={isActive ? "check" : "chevron-right"} size={14} />
                       </span>
                     </button>
                   );
@@ -1814,13 +1814,13 @@ const [showReminder, setShowReminder] = useState(false);
 
               <div className="guide-sidebar-help">
                 <div className="guide-help-title">
-                 💬 Cần hỗ trợ?
+                  <AppIcon name="message" size={17} /> Cần hỗ trợ?
                 </div>
                 <p>
                   Liên hệ Câu lạc bộ Sinh viên 5 tốt BMU.
                 </p>
                 <a href="/trao-doi">
-                  Nhắn tin hỗ trợ →
+                  Nhắn tin hỗ trợ <AppIcon name="chevron-right" size={15} />
                 </a>
               </div>
             </aside>
@@ -1833,7 +1833,7 @@ const [showReminder, setShowReminder] = useState(false);
 
               <div className="guide-mobile-top">
                 <a href="/" className="guide-mobile-home">
-                  <span>←</span>
+                  <AppIcon name="chevron-right" size={17} style={{ transform: "rotate(180deg)" }} />
                   Trang chủ
                 </a>
 
@@ -1850,7 +1850,7 @@ const [showReminder, setShowReminder] = useState(false);
                 <div className="guide-mobile-selector-heading">
                   <span>CHỌN NỘI DUNG</span>
                   <span>
-                    Vuốt ngang để xem thêm <span>→</span>
+                    Vuốt ngang để xem thêm <span><AppIcon name="chevron-right" size={14} /></span>
                   </span>
                 </div>
 
@@ -1867,7 +1867,7 @@ const [showReminder, setShowReminder] = useState(false);
                           isActive ? "active" : ""
                         }`}
                       >
-                        <span>{section.icon}</span>
+                        <span><AppIcon name={section.icon} size={16} /></span>
                         <span>{section.number}</span>
                       </button>
                     );
@@ -1875,7 +1875,7 @@ const [showReminder, setShowReminder] = useState(false);
                 </div>
 
                 <div className="guide-mobile-active-name">
-                  <span>{currentSection.icon}</span>
+                  <span><AppIcon name={currentSection.icon} size={16} /></span>
                   <span>{currentSection.title}</span>
                 </div>
               </div>
@@ -1888,9 +1888,9 @@ const [showReminder, setShowReminder] = useState(false);
     className="guide-reminder-toggle"
     onClick={() => setShowReminder((prev) => !prev)}
   >
-    <span>⚠️ Những điều cần lưu ý</span>
+    <span><AppIcon name="warning" size={17} /> Những điều cần lưu ý</span>
     <span className={`guide-reminder-arrow ${showReminder ? "open" : ""}`}>
-      ▼
+      <AppIcon name="chevron-down" size={17} />
     </span>
   </button>
 
@@ -1929,7 +1929,7 @@ const [showReminder, setShowReminder] = useState(false);
 
                   <div className="guide-article-title-row">
                     <div className="guide-article-icon">
-                      {currentSection.icon}
+                      <AppIcon name={currentSection.icon} size={25} />
                     </div>
 
                     <div className="guide-article-heading">
@@ -1973,7 +1973,7 @@ const [showReminder, setShowReminder] = useState(false);
                     disabled={activeIndex === 0}
                     className="guide-prev-button"
                   >
-                    <span>←</span>
+                    <span><AppIcon name="chevron-right" size={18} style={{ transform: "rotate(180deg)" }} /></span>
                     <span>
                       <small>QUAY LẠI</small>
                       <strong>
@@ -2002,7 +2002,7 @@ const [showReminder, setShowReminder] = useState(false);
                           : "Hoàn tất"}
                       </strong>
                     </span>
-                    <span>→</span>
+                    <span><AppIcon name="chevron-right" size={18} /></span>
                   </button>
 
                 </div>

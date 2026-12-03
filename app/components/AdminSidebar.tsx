@@ -3,12 +3,26 @@
 
 import { useState } from "react";
 import { supabase } from "@/lib/supabase";
+import AppIcon, { type AppIconName } from "./AppIcon";
 
 export default function AdminSidebar() {
   const [showSidebar, setShowSidebar] = useState(false);
+  const menuItems: { icon: AppIconName; label: string; href: string }[] = [
+    { icon: "clipboard", label: "Danh sách sinh viên", href: "/admin" },
+    { icon: "users", label: "Quản lý tài khoản", href: "/admin/users" },
+    { icon: "users", label: "Theo dõi CLB", href: "/admin/theodoitvclb" },
+    { icon: "chart", label: "Thống kê", href: "/admin/statistics" },
+    { icon: "message", label: "Nhắn tin", href: "/trao-doi" },
+    { icon: "bell", label: "Thông báo", href: "/admin/activity" },
+    { icon: "calendar", label: "Cập nhật hoạt động", href: "/admin/activities" },
+    { icon: "clipboard", label: "Cập nhật Tiêu chuẩn", href: "/admin/criteria" },
+    { icon: "key", label: "Đổi mật khẩu", href: "/doi-mat-khau" },
+  ];
 
   const menuStyle = {
-    display: "block",
+    display: "flex",
+    alignItems: "center",
+    gap: 10,
     padding: "12px",
     borderRadius: "10px",
     textDecoration: "none",
@@ -59,11 +73,15 @@ export default function AdminSidebar() {
           background: "#fff",
           boxShadow: "0 2px 10px rgba(0,0,0,.1)",
           cursor: "pointer",
-          fontSize: 24,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
           zIndex: 1000,
         }}
+        aria-label={showSidebar ? "Đóng menu" : "Mở menu"}
+        aria-expanded={showSidebar}
       >
-        ☰
+        <AppIcon name={showSidebar ? "close" : "menu"} size={24} />
       </button>
 
       {showSidebar && (
@@ -95,20 +113,10 @@ export default function AdminSidebar() {
               flexShrink: 0,
             }}
           >
-            🛠 Menu
+            <AppIcon name="settings" size={22} /> Menu
           </h2>
 
-          {[
-            ["📋 Danh sách sinh viên", "/admin"],
-            ["👥 Quản lý tài khoản", "/admin/users"],
-            ["👥 Theo dõi CLB", "/admin/theodoitvclb"],
-            ["📊 Thống kê", "/admin/statistics"],
-            ["💬 Nhắn tin", "/trao-doi"],
-            ["🔔 Thông báo", "/admin/activity"],
-            ["📅 Cập nhật hoạt động", "/admin/activities"],
-            ["📑 Cập nhật Tiêu chuẩn", "/admin/criteria"],
-            ["🔐 Đổi mật khẩu", "/doi-mat-khau"],
-          ].map(([label, href]) => (
+          {menuItems.map(({ icon, label, href }) => (
             <a
               key={href}
               href={href}
@@ -116,7 +124,8 @@ export default function AdminSidebar() {
               onMouseEnter={handleMouseEnter}
               onMouseLeave={handleMouseLeave}
             >
-              {label}
+              <AppIcon name={icon} size={19} />
+              <span>{label}</span>
             </a>
           ))}
 
@@ -133,6 +142,10 @@ export default function AdminSidebar() {
               color: "#fff",
               cursor: "pointer",
               transition: "all 0.2s ease",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 8,
             }}
             onMouseEnter={(e) => {
               e.currentTarget.style.background = "#dc2626";
@@ -143,6 +156,7 @@ export default function AdminSidebar() {
               e.currentTarget.style.transform = "scale(1)";
             }}
           >
+            <AppIcon name="logout" size={18} />
             Đăng xuất
           </button>
         </div>
