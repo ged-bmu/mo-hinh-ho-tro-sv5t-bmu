@@ -364,8 +364,8 @@ const saveEvidenceChanges = async (
           );
         }
 
-      // 2. Upload file theo chunk 16 MiB
-      const CHUNK_SIZE = 16 * 1024 * 1024;
+      // 2. Upload file theo chunk 3 MiB
+      const CHUNK_SIZE = 3 * 1024 * 1024;
       let start = 0;
       let chunkResult: any = null;
 

@@ -107,6 +107,7 @@ function TinhNguyenPage() {
   const yearId = searchParams.get("year");
   const [files, setFiles] = useState<any[]>([]);
   const [uploading, setUploading] = useState(false);
+  const [submissionOpen, setSubmissionOpen] = useState(false);
   const [userId, setUserId] = useState("");
   const [dragging, setDragging] = useState(false);
   const [showCriteria,setShowCriteria]=useState(false);
@@ -116,6 +117,7 @@ function TinhNguyenPage() {
   const [lastSaved, setLastSaved] = useState<Date | null>(null);
   const [showProfile, setShowProfile] = useState(false);
   const [selectedEvidence, setSelectedEvidence] = useState<any>(null);
+  const [pendingUploadFile, setPendingUploadFile] = useState<File | null>(null);
   const filesRef = useRef<any[]>([]);
   const deletingRef = useRef<Set<string>>(new Set());
   const [deletingFiles, setDeletingFiles] = useState<string[]>([]);
@@ -128,7 +130,7 @@ function TinhNguyenPage() {
 async function loadAcademicYear() {
   const { data, error } = await supabase
     .from("academic_years")
-    .select("id, name")
+    .select("id, name, submission_open")
     .eq("id", Number(yearId))
     .single();
 
@@ -137,6 +139,7 @@ async function loadAcademicYear() {
     return null;
   }
 
+  setSubmissionOpen(data.submission_open === true);
   return data;
 }
 useEffect(() => {
@@ -259,8 +262,13 @@ async function syncEvidenceReports(
 const saveEvidenceChanges = async (
   file: any,
   inputName: string,
-  content: string
+  content: string,
+  selectedItemIds?: number[]
 ) => {
+  if (!submissionOpen) {
+    throw new Error("Đợt xét đã đóng. Hồ sơ hiện chỉ được xem.");
+  }
+
   const trimmedName = inputName.trim();
 
   if (!trimmedName) {
@@ -268,6 +276,167 @@ const saveEvidenceChanges = async (
   }
 
   try {
+    if (file.storage_type === "pending") {
+      const pendingFile: File | null =
+        file.file instanceof File ? file.file : pendingUploadFile;
+
+      if (!pendingFile) {
+        throw new Error("Không tìm thấy file đang chờ tải lên.");
+      }
+
+      const {
+        data: { user },
+        error: userError,
+      } = await supabase.auth.getUser();
+
+      if (userError) throw userError;
+      if (!user) throw new Error("Bạn chưa đăng nhập.");
+
+      const { data: profile, error: profileError } = await supabase
+        .from("profiles")
+        .select("ho_ten, mssv, lop")
+        .eq("id", user.id)
+        .single();
+
+      if (profileError) throw profileError;
+
+      const initResponse = await fetch("/api/upload-drive/init", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          fileName: pendingFile.name,
+          fileSize: pendingFile.size,
+          mimeType: pendingFile.type || "application/octet-stream",
+          mssv: profile?.mssv,
+          ho_ten: profile?.ho_ten,
+          criteria: "tinh-nguyen",
+          academic_year_id: Number(yearId),
+        }),
+      });
+
+      const initResult = await initResponse.json();
+
+      if (!initResponse.ok || !initResult.uploadUrl || !initResult.uploadToken) {
+        throw new Error(initResult.error || "Không thể khởi tạo tải file.");
+      }
+
+      const CHUNK_SIZE = 3 * 1024 * 1024;
+      let start = 0;
+      let chunkResult: any = null;
+
+      while (start < pendingFile.size) {
+        const end = Math.min(start + CHUNK_SIZE, pendingFile.size);
+        const chunk = pendingFile.slice(start, end);
+
+        const chunkResponse = await fetch("/api/upload-drive/chunk", {
+          method: "POST",
+          headers: {
+            "Content-Type": pendingFile.type || "application/octet-stream",
+            "Content-Length": String(chunk.size),
+            "Content-Range": `bytes ${start}-${end - 1}/${pendingFile.size}`,
+            "X-Upload-Url": initResult.uploadUrl,
+            "X-Upload-Token": initResult.uploadToken,
+          },
+          body: chunk,
+        });
+
+        chunkResult = await chunkResponse.json();
+
+        if (!chunkResponse.ok) {
+          throw new Error(
+            chunkResult.error || "Lỗi tải chunk lên Google Drive."
+          );
+        }
+
+        start = end;
+
+        if (chunkResult.completed) break;
+      }
+
+      if (!chunkResult?.completed || !chunkResult.file) {
+        throw new Error("Google Drive chưa hoàn tất tải file.");
+      }
+
+      const driveFile = chunkResult.file;
+      const { data: insertedFile, error: insertFileError } = await supabase
+        .from("uploaded_files")
+        .insert({
+          user_id: user.id,
+          folder: "tinh-nguyen",
+          storage_name: driveFile.name || pendingFile.name,
+          display_name: trimmedName,
+          storage_type: "google_drive",
+          drive_file_id: driveFile.id,
+          drive_url: driveFile.webViewLink || null,
+          sort_order: file.sort_order,
+          report_content: content,
+          academic_year_id: Number(yearId),
+        })
+        .select()
+        .single();
+
+      if (insertFileError) {
+        throw new Error(
+          "Upload thành công nhưng không thể lưu dữ liệu file: " +
+            insertFileError.message
+        );
+      }
+
+      const validSelectedIds = (selectedItemIds || []).filter(
+        (itemId) => Number.isFinite(itemId) && itemId > 0
+      );
+
+      if (validSelectedIds.length === 0) {
+        throw new Error("Chưa chọn nội dung đáp ứng tiêu chuẩn.");
+      }
+
+      const criterionRows = validSelectedIds.map((itemId) => ({
+        user_id: user.id,
+        storage_name: insertedFile.storage_name,
+        criterion_item_id: itemId,
+      }));
+
+      const { error: criterionError } = await supabase
+        .from("sv5t_evidence_criteria")
+        .insert(criterionRows);
+
+      if (criterionError) {
+        throw new Error(
+          "File đã được lưu nhưng chưa lưu nội dung đáp ứng: " +
+            criterionError.message
+        );
+      }
+
+      const nextFiles = [...files, insertedFile].sort(
+        (a, b) => (a.sort_order ?? 999999) - (b.sort_order ?? 999999)
+      );
+
+      setFiles(nextFiles);
+      filesRef.current = nextFiles;
+      setDisplayNames((prev) => ({
+        ...prev,
+        [insertedFile.storage_name]: insertedFile.display_name,
+      }));
+
+      await syncEvidenceReports(nextFiles, files);
+      setReport(buildReportWithEvidence(report, nextFiles, files));
+
+      await supabase.from("activity_logs").insert({
+        user_id: user.id,
+        ho_ten: profile?.ho_ten,
+        lop: profile?.lop,
+        action_type: "upload",
+        target_folder: "tinh-nguyen",
+        target_file: trimmedName,
+      });
+
+      setPendingUploadFile(null);
+      setSelectedEvidence(null);
+      return;
+    }
+
     // 1. Lấy thông tin file chính xác trong năm học
     const { data: fileRecord, error: findError } =
       await supabase
@@ -394,6 +563,11 @@ const moveEvidence = async (
   fileId: string,
   direction: "up" | "down"
 ) => {
+  if (!submissionOpen) {
+    alert("Đợt xét đã đóng. Bạn chỉ có thể xem hồ sơ.");
+    return;
+  }
+
   const currentFiles = [...files].sort(
     (a, b) =>
       (a.sort_order ?? 999999) -
@@ -476,6 +650,41 @@ try {
   }
 };
 async function uploadFile(file: File) {
+  if (!submissionOpen) {
+    alert("Đợt xét đã đóng. Bạn chỉ có thể xem hồ sơ.");
+    return;
+  }
+
+  const MAX_FILE_SIZE = 25 * 1024 * 1024;
+  if (file.size <= 0) {
+    alert("File không hợp lệ");
+    return;
+  }
+  if (file.size > MAX_FILE_SIZE) {
+    alert("File không được vượt quá 25 MB");
+    return;
+  }
+
+  const pendingFile = {
+    id: `pending-${Date.now()}`,
+    name: file.name,
+    display_name: file.name,
+    storage_name: file.name,
+    folder: "tinh-nguyen",
+    storage_type: "pending",
+    report_content: "",
+    sort_order:
+      files.length > 0
+        ? Math.max(...files.map((item) => item.sort_order ?? 0)) + 1
+        : 1,
+    file,
+  };
+  if (pendingFile) {
+    setPendingUploadFile(file);
+    setSelectedEvidence(pendingFile);
+    return;
+  }
+
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -735,6 +944,11 @@ async function handleUpload(
 }
 
 async function deleteFile(storageName: string) {
+  if (!submissionOpen) {
+    alert("Đợt xét đã đóng. Bạn chỉ có thể xem hồ sơ.");
+    return;
+  }
+
   if (deletingRef.current.has(storageName)) return;
 
   const currentFiles = [...filesRef.current];
@@ -904,6 +1118,7 @@ async function deleteFile(storageName: string) {
               boxShadow: "0 2px 10px rgba(0,0,0,0.08)",
             }}
           >
+          {submissionOpen && (
           <div
   onDragOver={(e) => {
     e.preventDefault();
@@ -992,6 +1207,7 @@ async function deleteFile(storageName: string) {
     />
   </label>
 </div>
+)}
           </div>
 
           <h3>Danh sách minh chứng</h3>
@@ -1026,6 +1242,7 @@ async function deleteFile(storageName: string) {
   return (
     <FileItem
       key={file.id}
+      canEdit={submissionOpen}
       file={{
         ...file,
         name:
@@ -1072,10 +1289,19 @@ onRename={(file) =>
                 .from("Ho so SV5T")
                 .getPublicUrl(`${userId}/tinh-nguyen/${selectedEvidence.storage_name}`).data.publicUrl
         }
-        orderNumber={files.findIndex((item) => item.id === selectedEvidence.id) + 1}
+        orderNumber={
+          selectedEvidence.storage_type === "pending"
+            ? selectedEvidence.sort_order ?? files.length + 1
+            : files.findIndex((item) => item.id === selectedEvidence.id) + 1
+        }
         reportContent={selectedEvidence.report_content || ""}
-        onSave={(newName, content) => saveEvidenceChanges(selectedEvidence, newName, content)}
-        onClose={() => setSelectedEvidence(null)}
+        onSave={(newName, content, selectedItemIds) =>
+          saveEvidenceChanges(selectedEvidence, newName, content, selectedItemIds)
+        }
+        onClose={() => {
+          setSelectedEvidence(null);
+          setPendingUploadFile(null);
+        }}
       />
     )}
     </div>
