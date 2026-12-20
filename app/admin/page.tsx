@@ -71,6 +71,9 @@ const toolbarDangerStyle: React.CSSProperties = {
   const [currentAcademicYear, setCurrentAcademicYear] = useState<any>(null);
   const [updatingSubmission, setUpdatingSubmission] = useState(false);
   const [criteriaResults, setCriteriaResults] = useState<Record<string, any>>({});
+  const [completionPercentages, setCompletionPercentages] = useState<
+  Record<string, number>
+>({});
   const [registrationStatuses, setRegistrationStatuses] = useState<Record<string, boolean>>({});
   const [updatingRegistrationUserId, setUpdatingRegistrationUserId] = useState<string | null>(null);
   const [filterRegistration, setFilterRegistration] = useState("registered");
@@ -258,10 +261,17 @@ const matchRegistration =
 return matchSearch && matchFilter && matchRegistration;
   });
 
-  useEffect(() => {
-  checkAdmin();
-  loadAcademicYears();
-  loadCheckDate();
+useEffect(() => {
+  async function initializeAdminPage() {
+    const loadedStudents = await checkAdmin();
+
+    // Chỉ tải năm học và tính % sau khi đã có danh sách sinh viên
+    await loadAcademicYears(loadedStudents);
+
+    await loadCheckDate();
+  }
+
+  initializeAdminPage();
 
   // REALTIME CẬP NHẬT PROFILE SINH VIÊN
   const profileChannel = supabase
@@ -456,7 +466,7 @@ async function sendGeneralNotification() {
 }
 
 
-  async function loadAcademicYears() {
+async function loadAcademicYears(studentList: any[] = students) {
     const { data, error } = await supabase
       .from("academic_years")
       .select("id, name, is_current, submission_open")
@@ -478,10 +488,12 @@ if (current?.id) {
   await Promise.all([
     loadCriteriaResults(current.id),
     loadRegistrationStatuses(current.id),
+    loadCompletionPercentages(current.id, studentList),
   ]);
 } else {
   setCriteriaResults({});
   setRegistrationStatuses({});
+  setCompletionPercentages({});
 }
   }
   async function toggleSubmissionOpen() {
@@ -689,59 +701,197 @@ async function toggleStudentRegistration(sv: any) {
 
     setCriteriaResults(mapped);
   }
+// ======================================
+// TÍNH PHẦN TRĂM HOÀN THÀNH HỒ SƠ SV5T
+// Theo đúng công thức của trang Bảng đánh giá
+// ======================================
+async function loadCompletionPercentages(
+  yearId: number,
+  studentList: any[] = students
+) {
+  if (!yearId) {
+    setCompletionPercentages({});
+    return;
+  }
 
-  async function checkAdmin() {
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
+  try {
+    // 1. Lấy danh sách các ý tiêu chuẩn
+    const { data: items, error: itemsError } = await supabase
+      .from("sv5t_criterion_items")
+      .select("id, criterion, item_type")
+      .eq("academic_year_id", yearId);
 
-    if (!user) {
-      window.location.href = "/introduce";
-      return;
-    }
+    if (itemsError) throw itemsError;
 
-    const { data } = await supabase
-      .from("profiles")
-      .select("*")
-      .eq("id", user.id)
-      .single();
+    // 2. Lấy toàn bộ kết quả đánh giá trong năm học
+    const { data: evaluations, error: evaluationsError } =
+      await supabase
+        .from("sv5t_student_criterion_evaluations")
+        .select("user_id, criterion_item_id, completion_percent")
+        .eq("academic_year_id", yearId);
 
-    if (!data || data.role !== "admin") {
-      alert("Bạn không có quyền truy cập");
-      window.location.href = "/";
-      return;
-    }
+    if (evaluationsError) throw evaluationsError;
 
-    setProfile(data);
+    // 3. Gom kết quả đánh giá theo từng sinh viên
+    const evaluationMap: Record<string, Record<string, number>> = {};
 
-    const { data: studentsData } = await supabase
+    (evaluations || []).forEach((entry: any) => {
+      const userId = String(entry.user_id);
+      const itemId = String(entry.criterion_item_id);
+
+      if (!evaluationMap[userId]) {
+        evaluationMap[userId] = {};
+      }
+
+      evaluationMap[userId][itemId] = Number(
+        entry.completion_percent ?? 0
+      );
+    });
+
+    // 4. Danh sách 5 tiêu chí được tính
+    const countedCriteria = [
+      "dao-duc",
+      "hoc-tap",
+      "the-luc",
+      "tinh-nguyen",
+      "hoi-nhap",
+    ];
+
+    const result: Record<string, number> = {};
+
+    // 5. Tính phần trăm hoàn thành cho từng sinh viên
+    studentList.forEach((student) => {
+      const studentEvaluations = evaluationMap[student.id] || {};
+
+      let totalPercent = 0;
+
+      countedCriteria.forEach((criterion) => {
+        const criterionItems = (items || []).filter(
+          (item: any) => item.criterion === criterion
+        );
+
+        const requiredItems = criterionItems.filter(
+          (item: any) => item.item_type === "required"
+        );
+
+        const additionalItems = criterionItems.filter(
+          (item: any) => item.item_type === "additional"
+        );
+
+        const hasRequired = requiredItems.length > 0;
+        const hasAdditional = additionalItems.length > 0;
+
+        const requiredWeight =
+          hasRequired && hasAdditional ? 0.5 :
+          hasRequired ? 1 : 0;
+
+        const additionalWeight =
+          hasRequired && hasAdditional ? 0.5 :
+          hasAdditional ? 1 : 0;
+
+        // Nhóm bắt buộc: tính trung bình
+        let requiredScore = 0;
+
+        if (hasRequired) {
+          const sum = requiredItems.reduce(
+            (total: number, item: any) =>
+              total +
+              (studentEvaluations[String(item.id)] ?? 0),
+            0
+          );
+
+          requiredScore =
+            (sum / requiredItems.length) * requiredWeight;
+        }
+
+        // Nhóm đạt thêm 1 trong: lấy mức cao nhất
+        let additionalScore = 0;
+
+        if (hasAdditional) {
+          const maxPercent = Math.max(
+            ...additionalItems.map(
+              (item: any) =>
+                studentEvaluations[String(item.id)] ?? 0
+            )
+          );
+
+          additionalScore = maxPercent * additionalWeight;
+        }
+
+        totalPercent += requiredScore + additionalScore;
+      });
+
+      // Trung bình 5 tiêu chí
+      result[student.id] = Math.round(
+        (totalPercent / 5) * 100
+      ) / 100;
+    });
+
+    setCompletionPercentages(result);
+  } catch (error) {
+    console.error("Lỗi tải mức độ hoàn thành:", error);
+    setCompletionPercentages({});
+  }
+}
+
+async function checkAdmin(): Promise<any[]> {
+  const {
+    data: { user },
+    error: authError,
+  } = await supabase.auth.getUser();
+
+  if (authError || !user) {
+    window.location.href = "/introduce";
+    return [];
+  }
+
+  const { data, error } = await supabase
+    .from("profiles")
+    .select("*")
+    .eq("id", user.id)
+    .single();
+
+  if (error || !data || data.role !== "admin") {
+    alert("Bạn không có quyền truy cập");
+    window.location.href = "/";
+    return [];
+  }
+
+  setProfile(data);
+
+  const { data: studentsData, error: studentsError } =
+    await supabase
       .from("profiles")
       .select("*")
       .eq("role", "student");
 
-    if (studentsData) {
-      const sorted = [...studentsData].sort((a, b) => {
-        const lopCompare = (a.lop || "").localeCompare(
-          b.lop || "",
-          undefined,
-          { numeric: true }
-        );
-
-        if (lopCompare !== 0) {
-          return lopCompare;
-        }
-
-        return (a.mssv || "").localeCompare(
-          b.mssv || "",
-          undefined,
-          { numeric: true }
-        );
-      });
-      
-      setStudents(sorted);
-      await loadLastActivities(sorted.map((sv) => sv.id));
-    }
+  if (studentsError) {
+    console.error("Lỗi tải danh sách sinh viên:", studentsError);
+    return [];
   }
+
+  const sorted = [...(studentsData || [])].sort((a, b) => {
+    const lopCompare = (a.lop || "").localeCompare(
+      b.lop || "",
+      undefined,
+      { numeric: true }
+    );
+
+    if (lopCompare !== 0) return lopCompare;
+
+    return (a.mssv || "").localeCompare(
+      b.mssv || "",
+      undefined,
+      { numeric: true }
+    );
+  });
+
+  setStudents(sorted);
+
+  await loadLastActivities(sorted.map((sv) => sv.id));
+
+  return sorted;
+}
 
   async function updateCriteria(
     id: string,
@@ -1429,7 +1579,55 @@ return (
 .admin-count:hover {
   color: #2563eb;
 }
+/* MỨC ĐỘ HOÀN THÀNH HỒ SƠ */
 
+.admin-completion {
+  width: 115px;
+  max-width: 100%;
+  margin: 0 auto;
+  cursor: pointer;
+  text-align: left;
+}
+
+.admin-completion-info {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  margin-bottom: 6px;
+  white-space: nowrap;
+}
+
+.admin-completion-info span {
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.admin-completion-info strong {
+  color: #15803d;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.admin-completion-track {
+  width: 100%;
+  height: 7px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #e5e7eb;
+}
+
+.admin-completion-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #10b981, #34d399);
+  transition: width 0.3s ease;
+}
+
+.admin-completion:hover .admin-completion-fill {
+  background: linear-gradient(90deg, #059669, #10b981);
+}
 /* Trạng thái hồ sơ */
 
 .admin-status {
@@ -2824,7 +3022,7 @@ return (
 
                     <thead>
                       <tr>
-                        <th>Avatar</th>
+                        <th>Sinh viên</th>
 
                         <th className="admin-table-name">
                           Họ tên
@@ -2843,7 +3041,7 @@ return (
                         </th>
 
                         <th className="admin-table-count">
-                          Tiêu chí đã đạt
+                          Hoàn thành
                         </th>
 
                         <th className="admin-table-status">
@@ -3019,64 +3217,56 @@ return (
 </td>
 
 
-                              {/* TIÊU CHÍ */}
-                              <td className="admin-table-count">
-                                <span
-                                  className="admin-count"
-                                  onClick={() => {
-                                    const passed =
-                                      criteria
-                                        .filter(
-                                          (item) => {
-                                            if (
-                                              item.field ===
-                                              "dao-duc"
-                                            )
-                                              return result?.dao_duc;
+{/* MỨC ĐỘ HOÀN THÀNH */}
+<td className="admin-table-count">
+  <div
+    className="admin-completion"
+    onClick={() => {
+      const passed = criteria
+        .filter((item) => {
+          if (item.field === "dao-duc")
+            return result?.dao_duc;
 
-                                            if (
-                                              item.field ===
-                                              "hoc-tap"
-                                            )
-                                              return result?.hoc_tap;
+          if (item.field === "hoc-tap")
+            return result?.hoc_tap;
 
-                                            if (
-                                              item.field ===
-                                              "the-luc"
-                                            )
-                                              return result?.the_luc;
+          if (item.field === "the-luc")
+            return result?.the_luc;
 
-                                            if (
-                                              item.field ===
-                                              "tinh-nguyen"
-                                            )
-                                              return result?.tinh_nguyen;
+          if (item.field === "tinh-nguyen")
+            return result?.tinh_nguyen;
 
-                                            if (
-                                              item.field ===
-                                              "hoi-nhap"
-                                            )
-                                              return result?.hoi_nhap;
+          if (item.field === "hoi-nhap")
+            return result?.hoi_nhap;
 
-                                            return false;
-                                          }
-                                        )
-                                        .map(
-                                          (item) =>
-                                            item.name
-                                        );
+          return false;
+        })
+        .map((item) => item.name);
 
-                                    setSelectedPassed(
-                                      passed
-                                    );
-                                  }}
-                                >
-                                  {5 -
-                                    notPassed.length}
-                                  /5
-                                </span>
-                              </td>
+      setSelectedPassed(passed);
+    }}
+    title="Bấm để xem các tiêu chí đã đạt"
+  >
+    <div className="admin-completion-info">
 
+      <strong>
+        {(completionPercentages[sv.id] ?? 0).toFixed(2)}%
+      </strong>
+    </div>
+
+    <div className="admin-completion-track">
+      <div
+        className="admin-completion-fill"
+        style={{
+          width: `${Math.min(
+            100,
+            Math.max(0, completionPercentages[sv.id] ?? 0)
+          )}%`,
+        }}
+      />
+    </div>
+  </div>
+</td>
                               {/* LỊCH SỬ THAO TÁC */}
                               
 {/* LỊCH SỬ THAO TÁC */}
@@ -3183,7 +3373,7 @@ return (
                     >
                       <div className="admin-modal-header">
                         <h3 className="admin-modal-title">
-                          Tiêu chí đã đạt
+                          Mức độ hoàn thành
                         </h3>
 
                         <button

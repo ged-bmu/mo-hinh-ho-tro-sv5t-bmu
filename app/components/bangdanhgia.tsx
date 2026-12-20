@@ -54,7 +54,7 @@ const CRITERIA: Criterion[] = [
 
 const DEFAULT_ADDITIONAL_TITLE =
   "Đạt 01 trong các tiêu chí sau";
-  function calculateCriterionPercent(
+function calculateCriterionPercent(
   criterionId: string,
   items: CriterionItem[],
   evaluations: Record<number, Evaluation>
@@ -71,9 +71,22 @@ const DEFAULT_ADDITIONAL_TITLE =
     (item) => item.item_type === "additional"
   );
 
+  const hasRequired = requiredItems.length > 0;
+  const hasAdditional = additionalItems.length > 0;
+
+  // Xác định tỷ trọng của từng nhóm
+  const requiredWeight =
+    hasRequired && hasAdditional ? 0.5 :
+    hasRequired ? 1 : 0;
+
+  const additionalWeight =
+    hasRequired && hasAdditional ? 0.5 :
+    hasAdditional ? 1 : 0;
+
+  // Tính nhóm bắt buộc: lấy trung bình
   let requiredScore = 0;
 
-  if (requiredItems.length > 0) {
+  if (hasRequired) {
     const totalPercent = requiredItems.reduce(
       (sum, item) =>
         sum + (evaluations[item.id]?.completion_percent ?? 0),
@@ -81,12 +94,13 @@ const DEFAULT_ADDITIONAL_TITLE =
     );
 
     requiredScore =
-      (totalPercent / requiredItems.length) * 0.5;
+      (totalPercent / requiredItems.length) * requiredWeight;
   }
 
+  // Tính nhóm đạt thêm 1 trong: lấy mức cao nhất
   let additionalScore = 0;
 
-  if (additionalItems.length > 0) {
+  if (hasAdditional) {
     const maxPercent = Math.max(
       ...additionalItems.map(
         (item) =>
@@ -94,7 +108,7 @@ const DEFAULT_ADDITIONAL_TITLE =
       )
     );
 
-    additionalScore = maxPercent * 0.5;
+    additionalScore = maxPercent * additionalWeight;
   }
 
   return Math.round(
@@ -432,50 +446,62 @@ function updateComment(itemId: number, value: string) {
 }
 
   // TÍNH PHẦN TRĂM TỪNG TIÊU CHÍ
-  function calculateCriterion(criterionId: string): number {
-    const criterionItems = items.filter(
-      (item) => item.criterion === criterionId
+ function calculateCriterion(criterionId: string): number {
+  const criterionItems = items.filter(
+    (item) => item.criterion === criterionId
+  );
+
+  const requiredItems = criterionItems.filter(
+    (item) => item.item_type === "required"
+  );
+
+  const additionalItems = criterionItems.filter(
+    (item) => item.item_type === "additional"
+  );
+
+  const hasRequired = requiredItems.length > 0;
+  const hasAdditional = additionalItems.length > 0;
+
+  // Xác định tỷ trọng
+  const requiredWeight =
+    hasRequired && hasAdditional ? 0.5 :
+    hasRequired ? 1 : 0;
+
+  const additionalWeight =
+    hasRequired && hasAdditional ? 0.5 :
+    hasAdditional ? 1 : 0;
+
+  // BẮT BUỘC: tính trung bình
+  let requiredScore = 0;
+
+  if (hasRequired) {
+    const totalPercent = requiredItems.reduce(
+      (sum, item) =>
+        sum + getEvaluation(item.id).completion_percent,
+      0
     );
 
-    const requiredItems = criterionItems.filter(
-      (item) => item.item_type === "required"
-    );
-
-    const additionalItems = criterionItems.filter(
-      (item) => item.item_type === "additional"
-    );
-
-    // BẮT BUỘC: 50%, CHIA ĐỀU CHO TẤT CẢ CÁC Ý
-    let requiredScore = 0;
-
-    if (requiredItems.length > 0) {
-      const totalPercent = requiredItems.reduce(
-        (sum, item) =>
-          sum + getEvaluation(item.id).completion_percent,
-        0
-      );
-
-      requiredScore =
-        (totalPercent / requiredItems.length) * 0.5;
-    }
-
-    // BỔ SUNG: 50%, CHỈ LẤY MỨC CAO NHẤT
-    let additionalScore = 0;
-
-    if (additionalItems.length > 0) {
-      const maxPercent = Math.max(
-        ...additionalItems.map(
-          (item) => getEvaluation(item.id).completion_percent
-        )
-      );
-
-      additionalScore = maxPercent * 0.5;
-    }
-
-    return Math.round(
-      (requiredScore + additionalScore) * 100
-    ) / 100;
+    requiredScore =
+      (totalPercent / requiredItems.length) * requiredWeight;
   }
+
+  // ĐẠT THÊM 1 TRONG: chỉ lấy mức cao nhất
+  let additionalScore = 0;
+
+  if (hasAdditional) {
+    const maxPercent = Math.max(
+      ...additionalItems.map(
+        (item) => getEvaluation(item.id).completion_percent
+      )
+    );
+
+    additionalScore = maxPercent * additionalWeight;
+  }
+
+  return Math.round(
+    (requiredScore + additionalScore) * 100
+  ) / 100;
+}
 
   // TỔNG HỒ SƠ: TRUNG BÌNH 5 TIÊU CHÍ
   const totalPercent = useMemo(() => {
